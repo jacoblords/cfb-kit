@@ -78,15 +78,15 @@ still matches the track's last entry, the track covers the whole chart and `scTo
 
 ## API
 
-Every builder returns an HTML string. Text from the game model is escaped, and URLs other than
-http(s) or relative ones are dropped. **Slot options are inserted as given:** pass HTML your page
+Every builder returns an HTML string. Text from the game model is escaped. Links other than http(s) or relative ones are
+dropped, and so are logos, except that a logo may be an inlined raster image. **Slot options are inserted as given:** pass HTML your page
 built and escaped itself.
 
 | Function | Returns |
 |---|---|
 | `card(game, opts)` | The whole card. `opts`: `className`, `attrs` (`{name: value}`, escaped), `tags` (HTML after the status, on its left), `meta` (HTML, right of the status line), `body` (HTML after the teams), `chart` (`true`/`false`, default: when there's one to draw), `afterChart` (HTML after the chart), `foot` (HTML, left of the links), `links` (`false` to leave them out), `below` (HTML at the end), and the options of the functions below |
 | `teams(game, {odds})` | The two team rows. `odds`: `"favorite"` (default), `"both"`, `"none"` |
-| `chart(game, {label})` | The chart, or `""` when there's nothing to draw |
+| `chart(game, {label, top, colors})` | The chart, or `""` when there's nothing to draw. `top: "home"` draws the home team on top (for a layout that lists it first); `colors: [top, bottom]` replaces the team colors (hex, or a `color-mix()` of them) |
 | `links(game, {now})` | ESPN, r/CFB (from 2 hours before kickoff), X |
 | `when(game, opts)` / `kickoff(game, {withDay, locale, timeZone})` | The status line / "Sat 7:30PM" |
 | `attach(root = document)` | Wires up scrubbing for every chart under `root`, now and later. Returns `detach()` |
@@ -95,7 +95,7 @@ built and escaped itself.
 | `clockAt(t)`, `scoreAt(sc, t, scTo)`, `readout(data, i)`, `indexAt(data, frac)` | What the chart shows at a moment |
 | `teamColors(a, b)`, `safeColor`, `luminance`, `colorDistance` | Team colors |
 | `threadQuery(game)` | The r/CFB search for the game thread |
-| `esc`, `safeUrl` | Escaping |
+| `esc`, `safeUrl`, `safeSrc` | Escaping; links allow http(s) and relative URLs, images also inlined rasters (`data:image/png;base64,…`) |
 
 ## Theming
 

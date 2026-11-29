@@ -21,6 +21,8 @@ sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
   `java\tscript:` is caught).
 - Colors that meet WCAG AA in both themes. Both sites' records (3.2:1 light, 3.7:1 dark) and
   dark-mode LIVE pill (2.4:1) didn't.
+- Chart options for layouts like Title Paths' posters: `top: "home"` puts the home team on top,
+  and `colors` takes the poster's band colors. Logos may be inlined raster `data:image` URIs.
 - A demo page (`npm run demo`), DOM tests, and browser tests with an axe scan, run in CI.
 
 ## 0.1.0

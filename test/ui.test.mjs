@@ -205,6 +205,13 @@ test("escaping: nothing from the game model reaches the page as markup", () => {
   assert.equal(UI.safeUrl("logos/utah.png"), "logos/utah.png");
   assert.equal(UI.safeUrl("//cdn.example/x.png"), "//cdn.example/x.png");
   assert.equal(UI.safeUrl(""), "");
+  // images may also be inlined rasters (Title Paths' self-contained page); never in a link
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  assert.equal(UI.safeSrc(png), png);
+  assert.equal(UI.safeUrl(png), "");
+  assert.equal(UI.safeSrc("data:image/svg+xml;base64,PHN2Zz4="), "", "SVG can carry script");
+  assert.equal(UI.safeSrc('data:image/png;base64,AAA"onerror=x'), "");
+  assert.match(UI.logo({ logo: png }), /src="data:image\/png;base64,iVBORw0KGgo="/);
   assert.equal(UI.safeUrl(" data:text/html,x"), "");
   assert.equal(UI.safeUrl("https://a.espncdn.com/x.png"), "https://a.espncdn.com/x.png");
   assert.equal(UI.safeUrl("#utah"), "#utah");
@@ -220,4 +227,20 @@ test("every demo game renders a card", () => {
 
 test("CfbUI.version matches package.json (bump both together)", () => {
   assert.equal(UI.version, require("../package.json").version);
+});
+
+test("chart: the home team on top when a layout lists it first; colors passed in", () => {
+  const g = live();
+  const html = UI.chart(g, { top: "home", colors: ["#123456", "color-mix(in srgb, #abcdef 62%, #000)"] });
+  const labs = [...html.matchAll(/<div class="cfb-wp-lab"><span>([A-Z]+)<i/g)].map((m) => m[1]);
+  assert.deepEqual(labs, ["HOU", "BAY"]);
+  assert.match(html, /aria-label="ESPN win probability: HOU 70%, BAY 30%"/);
+  assert.match(html, /style="fill:#123456"/);
+  assert.match(html, /style="fill:color-mix\(in srgb, #abcdef 62%, #000\)"/);
+  const away = UI.chart(g);
+  const y = (h) => Number(h.match(/<polyline points="[^ ]+ ([\d.]+),([\d.]+)/)[2]);
+  assert.equal(Math.round(y(html) + y(away)), 80, "flipped: the line mirrors about the middle");
+  assert.doesNotMatch(UI.chart(g, { colors: ["red;background:url(x)", "#fff"] }), /url\(x\)/);
+  const data = JSON.parse(html.match(/data-cfb-wp="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+  assert.equal(data.flip, true);
 });

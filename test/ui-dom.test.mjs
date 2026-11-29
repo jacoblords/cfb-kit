@@ -119,3 +119,11 @@ test("touch: the moment stays up after the finger lifts, until a touch elsewhere
   touch(doc.body, "pointerdown", 0);
   assert.equal(plot.querySelector(".cfb-wp-hl").hidden, true, "a touch elsewhere clears it");
 });
+
+test("a chart with the home team on top reads out top to bottom", () => {
+  doc.body.innerHTML = UI.chart(liveGame(), { top: "home" });
+  const plot = doc.querySelector(".cfb-wp-plot");
+  plot.getBoundingClientRect = () => ({ left: 100, top: 0, width: 300, height: 64, right: 400, bottom: 64 });
+  pointer(plot, "pointermove", 100 + (1629 / 3600) * 300 + 0.01);
+  assert.deepEqual(labels(), [["14", "70%"], ["13", "30%"]]);
+});

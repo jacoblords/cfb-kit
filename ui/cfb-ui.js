@@ -71,6 +71,13 @@
     }
   }
 
+  /** An image source: what safeUrl() allows, plus an inlined raster image (data:image/png and
+   * the like, base64), which can't run script in an <img>. */
+  function safeSrc(u) {
+    const s = String(u == null ? "" : u);
+    return /^data:image\/(png|gif|jpeg|webp|avif);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : safeUrl(s);
+  }
+
   // ---------- numbers ----------
 
   /** A win probability as text: whole percents, one decimal past 99 or under 1, never a false
@@ -133,9 +140,9 @@
   /** A team's logo, with its dark-background logo swapped in by CSS in dark mode. */
   function logo(side, cls) {
     const c = "cfb-logo" + (cls ? " " + cls : "");
-    if (!side || !safeUrl(side.logo)) return `<span class="${c}" aria-hidden="true"></span>`;
-    if (!safeUrl(side.logoDark) || side.logoDark === side.logo) return `<img class="${c}" alt="" loading="lazy" src="${esc(safeUrl(side.logo))}">`;
-    return `<img class="${c} cfb-light" alt="" loading="lazy" src="${esc(safeUrl(side.logo))}"><img class="${c} cfb-dark" alt="" loading="lazy" src="${esc(safeUrl(side.logoDark))}">`;
+    if (!side || !safeSrc(side.logo)) return `<span class="${c}" aria-hidden="true"></span>`;
+    if (!safeSrc(side.logoDark) || side.logoDark === side.logo) return `<img class="${c}" alt="" loading="lazy" src="${esc(safeSrc(side.logo))}">`;
+    return `<img class="${c} cfb-light" alt="" loading="lazy" src="${esc(safeSrc(side.logo))}"><img class="${c} cfb-dark" alt="" loading="lazy" src="${esc(safeSrc(side.logoDark))}">`;
   }
 
   /** "Sat 7:30PM", "Sat · TBA". opts: withDay (default true), locale, timeZone. */
@@ -215,16 +222,25 @@
   /** ESPN's in-game win probability: away on top, home below, shaded toward whoever leads in that
    * team's color, with quarter lines. Scrub it (pointer, finger, or arrow keys once focused) for
    * the clock, both teams' odds and the score at that moment. Empty when there's nothing to draw.
-   * opts.label: the accessible name's lead ("ESPN win probability"). */
+   * opts.label   the accessible name's lead ("ESPN win probability")
+   * opts.top     "away" (default) or "home": the team drawn on top, to match a layout that lists
+   *              the home team first
+   * opts.colors  [top, bottom] fill colors, in place of teamColors() (a hex color, or a
+   *              color-mix() of them) */
   function chart(g, opts) {
     const o = opts || {};
     const pts = chartPoints(g);
     if (pts.length < 2 || g.canceled) return "";
     const W = 300, H = 80, mid = H / 2, last = pts[pts.length - 1], tMax = Math.max(3600, last[0]);
-    const X = (t) => ((t / tMax) * W).toFixed(1), Y = (v) => ((Math.min(Math.max(v, 0), 1000) / 1000) * H).toFixed(1);
+    const flip = o.top === "home";
+    const [A, B] = flip ? [g.home, g.away] : [g.away, g.home]; // top, bottom
+    // y grows down, and the top team's side is up: plot the bottom team's odds
+    const X = (t) => ((t / tMax) * W).toFixed(1), Y = (v) => ((Math.min(Math.max(flip ? 1000 - v : v, 0), 1000) / 1000) * H).toFixed(1);
     const line = pts.map(([t, v]) => `${X(t)},${Y(v)}`).join(" ");
     const area = `0,${mid} ${line} ${X(last[0])},${mid}`;
-    const [ca, ch] = teamColors(g.away, g.home);
+    const fill = (c) => (/^(#[0-9a-f]{3,8}|color-mix\(in srgb,[#0-9a-z%., ]+\))$/i.test(String(c || "")) ? c : null);
+    const auto = teamColors(A, B);
+    const [ca, ch] = [fill(o.colors && o.colors[0]) || auto[0], fill(o.colors && o.colors[1]) || auto[1]];
     const id = "cfbwp" + String(g.id).replace(/[^0-9A-Za-z]/g, "") + "_" + ++charts;
     const quarters = [900, 1800, 2700].map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="cfb-q"/>`).join("");
     const qLabels = ["1st", "2nd", "3rd", "4th"].map((q, n) => `<span style="left:${(((n * 900 + 450) / tMax) * 100).toFixed(1)}%">${q}</span>`).join("")
@@ -236,10 +252,11 @@
     const sc = (g.wp && g.wp.sc) || null, end = sc && sc[sc.length - 1];
     const settled = end && end[1] === g.away.score && end[2] === g.home.score;
     const scTo = g.wp && g.wp.scTo != null && !settled ? g.wp.scTo : null;
-    const data = { pts, tMax, final, sc, scTo, away: g.away.abbr, home: g.home.abbr };
+    const data = { pts, tMax, final, sc, scTo, away: g.away.abbr || g.away.name, home: g.home.abbr || g.home.name, flip };
     const lab = (s, p) => `<div class="cfb-wp-lab"><span>${esc(s.abbr || s.name)}<i class="cfb-wp-s"></i></span><b data-now="${winPct(p, final)}">${winPct(p, final)}</b></div>`;
-    const label = `${o.label || "ESPN win probability"}: ${g.away.abbr || g.away.name} ${winPct(1 - now, final)}, ${g.home.abbr || g.home.name} ${winPct(now, final)}`;
-    return `<figure class="cfb-wp" aria-label="${esc(label)}">${lab(g.away, 1 - now)}<div class="cfb-wp-plot" tabindex="0" role="slider" aria-label="${esc(label)}. Use the arrow keys to move through the game." aria-valuemin="0" aria-valuemax="${pts.length - 1}" aria-valuenow="${pts.length - 1}" aria-valuetext="${esc(label)}" data-cfb-wp="${esc(JSON.stringify(data))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>${quarters}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="cfb-m"/><polygon points="${area}" style="fill:${ca}" clip-path="url(#${id}a)" class="cfb-f"/><polygon points="${area}" style="fill:${ch}" clip-path="url(#${id}h)" class="cfb-f"/><polyline points="${line}" class="cfb-l"/></svg><div class="cfb-wp-hl" hidden><span class="cfb-wp-t"></span></div></div><div class="cfb-wp-q" aria-hidden="true">${qLabels}</div>${lab(g.home, now)}</figure>`;
+    const pA = flip ? now : 1 - now; // the top team's odds
+    const label = `${o.label || "ESPN win probability"}: ${A.abbr || A.name} ${winPct(pA, final)}, ${B.abbr || B.name} ${winPct(1 - pA, final)}`;
+    return `<figure class="cfb-wp" aria-label="${esc(label)}">${lab(A, pA)}<div class="cfb-wp-plot" tabindex="0" role="slider" aria-label="${esc(label)}. Use the arrow keys to move through the game." aria-valuemin="0" aria-valuemax="${pts.length - 1}" aria-valuenow="${pts.length - 1}" aria-valuetext="${esc(label)}" data-cfb-wp="${esc(JSON.stringify(data))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>${quarters}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="cfb-m"/><polygon points="${area}" style="fill:${ca}" clip-path="url(#${id}a)" class="cfb-f"/><polygon points="${area}" style="fill:${ch}" clip-path="url(#${id}h)" class="cfb-f"/><polyline points="${line}" class="cfb-l"/></svg><div class="cfb-wp-hl" hidden><span class="cfb-wp-t"></span></div></div><div class="cfb-wp-q" aria-hidden="true">${qLabels}</div>${lab(B, 1 - pA)}</figure>`;
   }
 
   /** What a chart shows at point i: the moment, the clock ("Final" at the end of a final game),
@@ -284,9 +301,10 @@
     hl.style.left = `${((r.t / data.tMax) * 100).toFixed(2)}%`;
     hl.querySelector(".cfb-wp-t").textContent = r.clock;
     const [top, bottom] = fig.querySelectorAll(".cfb-wp-lab b");
-    top.textContent = r.away; bottom.textContent = r.home;
     const [sTop, sBottom] = fig.querySelectorAll(".cfb-wp-s");
-    sTop.textContent = r.score ? r.score.away : ""; sBottom.textContent = r.score ? r.score.home : "";
+    const [kTop, kBottom] = data.flip ? ["home", "away"] : ["away", "home"];
+    top.textContent = r[kTop]; bottom.textContent = r[kBottom];
+    sTop.textContent = r.score ? r.score[kTop] : ""; sBottom.textContent = r.score ? r.score[kBottom] : "";
     plot.setAttribute("aria-valuenow", String(r.i));
     plot.setAttribute("aria-valuetext", `${r.clock}: ${data.away} ${r.away}, ${data.home} ${r.home}${r.score ? `, score ${r.score.away}-${r.score.home}` : ""}`);
     plot._cfbAt = r.i;
@@ -385,7 +403,7 @@
 
   return {
     version: "0.2.0",
-    esc, safeUrl, winPct, clockAt, scoreAt,
+    esc, safeUrl, safeSrc, winPct, clockAt, scoreAt,
     safeColor, colorDistance, luminance, teamColors,
     BALL, logo, kickoff, when, teams, threadQuery, links,
     chartPoints, chart, readout, indexAt, attach,
