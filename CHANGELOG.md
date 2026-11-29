@@ -23,6 +23,8 @@ sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
   dark-mode LIVE pill (2.4:1) didn't.
 - Chart options for layouts like Title Paths' posters: `top: "home"` puts the home team on top,
   and `colors` takes the poster's band colors. Logos may be inlined raster `data:image` URIs.
+- Ranks read as "No. 12" to a screen reader (`rankLabel` for "CFP No."); a kickoff time not set
+  yet shows its day in Eastern, where ESPN's placeholder puts it, as both sites did.
 - A demo page (`npm run demo`), DOM tests, and browser tests with an axe scan, run in CI.
 
 ## 0.1.0

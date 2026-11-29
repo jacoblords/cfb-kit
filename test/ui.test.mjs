@@ -162,6 +162,10 @@ test("kickoff: day and time in a zone, TBA when unset", () => {
   assert.equal(UI.kickoff(g, { locale: "en-US", timeZone: "America/New_York", withDay: false }), "8PM");
   g.timeValid = false;
   assert.equal(UI.kickoff(g, { locale: "en-US", timeZone: "America/Denver" }), "Fri · TBA");
+  // ESPN's placeholder for an unset time is midnight Eastern: Saturday's game, not Friday's
+  g.date = "2026-11-28T05:00Z"; // 10PM Friday in Denver
+  assert.equal(UI.kickoff(g, { locale: "en-US", timeZone: "America/Denver" }), "Sat · TBA");
+  assert.equal(UI.kickoff(g, { locale: "en-US", timeZone: "America/Los_Angeles" }), "Sat · TBA");
 });
 
 test("when: the line only before kickoff, TV until it's over", () => {
@@ -243,4 +247,10 @@ test("chart: the home team on top when a layout lists it first; colors passed in
   assert.doesNotMatch(UI.chart(g, { colors: ["red;background:url(x)", "#fff"] }), /url\(x\)/);
   const data = JSON.parse(html.match(/data-cfb-wp="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
   assert.equal(data.flip, true);
+});
+
+test("ranks: a number to see, 'No. 12' to hear, the label and tooltip a site's", () => {
+  const html = UI.teams(final());
+  assert.match(html, /<span class="cfb-rk"><span class="cfb-vh">No\. <\/span>24<\/span>Washington/);
+  assert.match(UI.teams(final(), { rankLabel: "CFP No.", rankTitle: "CFP ranking, Nov. 24" }), /<span class="cfb-rk" title="CFP ranking, Nov\. 24"><span class="cfb-vh">CFP No\. <\/span>24<\/span>/);
 });

@@ -145,12 +145,17 @@
     return `<img class="${c} cfb-light" alt="" loading="lazy" src="${esc(safeSrc(side.logo))}"><img class="${c} cfb-dark" alt="" loading="lazy" src="${esc(safeSrc(side.logoDark))}">`;
   }
 
-  /** "Sat 7:30PM", "Sat · TBA". opts: withDay (default true), locale, timeZone. */
+  /** "Sat 7:30PM", "Sat · TBA". opts: withDay (default true), locale, timeZone.
+   * A kickoff time not set yet (timeValid false) is ESPN's placeholder of midnight Eastern, so its
+   * day is read in Eastern (UTC less five hours), not the reader's zone, where it'd be a day early. */
   function kickoff(g, opts) {
     const o = opts || {};
     const d = new Date(g.date);
+    if (g.timeValid === false) {
+      const day = new Date(d.getTime() - 5 * 3600e3).toLocaleDateString(o.locale, { weekday: "short", timeZone: "UTC" });
+      return o.withDay === false ? "TBA" : `${day} · TBA`;
+    }
     const day = d.toLocaleDateString(o.locale, { weekday: "short", timeZone: o.timeZone });
-    if (g.timeValid === false) return o.withDay === false ? "TBA" : `${day} · TBA`;
     const t = d.toLocaleTimeString(o.locale, { hour: "numeric", minute: "2-digit", timeZone: o.timeZone }).replace(":00", "").replace(/\s/g, "");
     return o.withDay === false ? t : `${day} ${t}`;
   }
@@ -169,7 +174,8 @@
 
   /** Away over home: logo, rank, name, ball, record, badge, and the score once it's on (the
    * leader's or winner's bold, the loser faded) or the pregame odds. opts.odds: "favorite"
-   * (default), "both" or "none". */
+   * (default), "both" or "none". opts.rankLabel: what a screen reader hears before a rank
+   * ("No.", the default, or "CFP No."); opts.rankTitle: its tooltip. */
   function teams(g, opts) {
     const o = opts || {};
     const on = scored(g);
@@ -183,7 +189,7 @@
         right = `<span class="cfb-odds" title="ESPN's odds of winning">${winPct(s.winOdds)}</span>`;
       }
       const name = safeUrl(s.href) ? `<a class="cfb-tlink" href="${esc(safeUrl(s.href))}">${esc(s.name)}</a>` : esc(s.name);
-      return `<div class="cfb-trow ${cls}">${logo(s)}<span class="cfb-nm">${s.rank ? `<span class="cfb-rk">${esc(s.rank)}</span>` : ""}${name}${g.state === "in" && s.ball ? BALL : ""}${s.record ? `<span class="cfb-rec">${esc(s.record)}</span>` : ""}${s.badge ? `<span class="cfb-badge">${esc(s.badge)}</span>` : ""}</span><span class="cfb-sc">${right}</span></div>`;
+      return `<div class="cfb-trow ${cls}">${logo(s)}<span class="cfb-nm">${s.rank ? `<span class="cfb-rk"${o.rankTitle ? ` title="${esc(o.rankTitle)}"` : ""}><span class="cfb-vh">${esc(o.rankLabel || "No.")} </span>${esc(s.rank)}</span>` : ""}${name}${g.state === "in" && s.ball ? BALL : ""}${s.record ? `<span class="cfb-rec">${esc(s.record)}</span>` : ""}${s.badge ? `<span class="cfb-badge">${esc(s.badge)}</span>` : ""}</span><span class="cfb-sc">${right}</span></div>`;
     };
     return `<div class="cfb-teams">${row("away")}${row("home")}</div>`;
   }
@@ -393,7 +399,8 @@
    *   foot       HTML at the left of the footer (a "Why" button)
    *   links      false to leave out the ESPN / r/CFB / X links
    *   below      HTML after the footer (an expanding panel)
-   *   odds, now, locale, timeZone, label: passed to teams(), links(), kickoff(), chart() */
+   *   odds, rankLabel, rankTitle, now, locale, timeZone, label, top, colors: passed to teams(),
+   *              links(), kickoff(), chart() */
   function card(g, opts) {
     const o = opts || {};
     const st = g.canceled ? "canceled" : g.state;

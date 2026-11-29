@@ -85,7 +85,7 @@ built and escaped itself.
 | Function | Returns |
 |---|---|
 | `card(game, opts)` | The whole card. `opts`: `className`, `attrs` (`{name: value}`, escaped), `tags` (HTML after the status, on its left), `meta` (HTML, right of the status line), `body` (HTML after the teams), `chart` (`true`/`false`, default: when there's one to draw), `afterChart` (HTML after the chart), `foot` (HTML, left of the links), `links` (`false` to leave them out), `below` (HTML at the end), and the options of the functions below |
-| `teams(game, {odds})` | The two team rows. `odds`: `"favorite"` (default), `"both"`, `"none"` |
+| `teams(game, {odds, rankLabel, rankTitle})` | The two team rows. `odds`: `"favorite"` (default), `"both"`, `"none"`. `rankLabel`: what a screen reader hears before a rank (`"No."`, or `"CFP No."`); `rankTitle`: its tooltip |
 | `chart(game, {label, top, colors})` | The chart, or `""` when there's nothing to draw. `top: "home"` draws the home team on top (for a layout that lists it first); `colors: [top, bottom]` replaces the team colors (hex, or a `color-mix()` of them) |
 | `links(game, {now})` | ESPN, r/CFB (from 2 hours before kickoff), X |
 | `when(game, opts)` / `kickoff(game, {withDay, locale, timeZone})` | The status line / "Sat 7:30PM" |
@@ -130,7 +130,8 @@ Point them at a site's own tokens:
   resets. `aria-valuetext` reads the moment ("2nd 2:51: BAY 30%, HOU 70%, score 13-14").
 - A finger's readout stays up after lifting (a tap can be read) until the next touch elsewhere.
   A mouse's clears when it leaves.
-- Logos are decorative (`alt=""`), since every team is also named in text.
+- Logos are decorative (`alt=""`), since every team is also named in text. A rank reads as
+  "No. 12" (or the site's `rankLabel`), not a bare number before the name.
 - Forced-colors (Windows High Contrast) mode keeps the line and the scrub marker visible.
 
 ## Browser support

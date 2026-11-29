@@ -39,6 +39,9 @@
 :root[data-theme="dark"] .cfb-logo.cfb-light { display: none; }
 :root[data-theme="dark"] .cfb-logo.cfb-dark { display: inline-block; }
 
+/* text for screen readers only */
+.cfb-vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* ---------- card ---------- */
 .cfb-card {
   background: var(--cfb-surface); color: var(--cfb-ink); font-family: var(--cfb-font);
