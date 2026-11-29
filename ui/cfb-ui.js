@@ -58,8 +58,18 @@
   const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => MAP[c]);
   /** A URL safe to put in href or src: http(s), or relative to the page. Anything with another
-   * scheme (javascript:, data:) becomes "". */
-  const safeUrl = (u) => { const s = String(u == null ? "" : u).trim(); return /^[a-z][a-z0-9+.-]*:/i.test(s) && !/^https?:/i.test(s) ? "" : s; };
+   * scheme (javascript:, data:) becomes "". It's parsed the way a browser parses it (which drops
+   * tabs, newlines and leading control characters, so "java\tscript:" is javascript:), and
+   * judged by the scheme that parse finds. */
+  function safeUrl(u) {
+    const s = String(u == null ? "" : u);
+    if (!s.trim()) return "";
+    try {
+      return /^https?:$/.test(new URL(s, "https://relative.invalid/").protocol) ? s : "";
+    } catch (e) {
+      return "";
+    }
+  }
 
   // ---------- numbers ----------
 

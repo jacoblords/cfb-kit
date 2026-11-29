@@ -198,6 +198,13 @@ test("escaping: nothing from the game model reaches the page as markup", () => {
   assert.doesNotMatch(html, /fill:"/);
   assert.doesNotMatch(html, /href="javascript:/i);
   assert.equal(UI.safeUrl("javascript:alert(1)"), "");
+  // browsers drop tabs, newlines and leading controls before reading the scheme
+  for (const bad of ["java\tscript:alert(1)", "java\nscript:alert(1)", "\x01javascript:alert(1)", " JAVASCRIPT:alert(1)", "jav&#x09;ascript:x".replace("&#x09;", "\t"), "vbscript:x", "data:image/svg+xml,<svg>"]) {
+    assert.equal(UI.safeUrl(bad), "", JSON.stringify(bad));
+  }
+  assert.equal(UI.safeUrl("logos/utah.png"), "logos/utah.png");
+  assert.equal(UI.safeUrl("//cdn.example/x.png"), "//cdn.example/x.png");
+  assert.equal(UI.safeUrl(""), "");
   assert.equal(UI.safeUrl(" data:text/html,x"), "");
   assert.equal(UI.safeUrl("https://a.espncdn.com/x.png"), "https://a.espncdn.com/x.png");
   assert.equal(UI.safeUrl("#utah"), "#utah");
