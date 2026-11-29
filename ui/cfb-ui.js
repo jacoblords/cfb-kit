@@ -1,0 +1,382 @@
+/*! cfb-ui: game cards and win-probability charts shared by Title Paths and Gameday Stakes.
+ * MIT License. https://github.com/jacoblords/cfb-kit/tree/main/ui
+ *
+ * No dependencies, no build. Load it as a classic script (window.CfbUI) or require() it (tests,
+ * Node). Every builder returns an HTML string; attach() wires up the charts' scrubbing.
+ *
+ * Text from the game model is escaped here. The slot options (meta, body, foot, below) take HTML
+ * that the calling page has already built and escaped itself.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.CfbUI = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /**
+   * @typedef {Object} Side
+   * @property {string} id            ESPN team id
+   * @property {string} abbr          "UTAH"
+   * @property {string} name          Display name, "Utah"
+   * @property {string} [short]       ESPN's short name, "Utah" or "Kansas St" (r/CFB thread search)
+   * @property {number} [rank]        Poll rank, shown before the name
+   * @property {string} [record]      "11-1"
+   * @property {string} [logo]        Logo URL
+   * @property {string} [logoDark]    Logo URL for dark backgrounds
+   * @property {string} [color]       "#be0000"
+   * @property {string} [alt]         Alternate color, used when the two teams' colors are too alike
+   * @property {number} [score]
+   * @property {number} [winOdds]     Pregame odds of winning, 0-1
+   * @property {boolean} [ball]       Has the ball (games under way)
+   * @property {string} [href]        Link for the team's name
+   * @property {string} [badge]       Short tag after the name ("you", "pick")
+   *
+   * @typedef {Object} WinProb
+   * @property {Array<[number, number]>} pts           [seconds from kickoff, home odds in thousandths]
+   * @property {Array<[number, number, number]>} [sc]  [seconds from kickoff, away, home] at each score change
+   * @property {number} [scTo]   The track is known only up to this second (a live feed ahead of it)
+   * @property {boolean} [final] ESPN calls the game over
+   *
+   * @typedef {Object} Game
+   * @property {string} id               ESPN game id
+   * @property {string} date             Kickoff, ISO 8601
+   * @property {boolean} [timeValid]     false: kickoff time not set yet
+   * @property {"pre"|"in"|"post"} state
+   * @property {boolean} [canceled]
+   * @property {boolean} [postponed]
+   * @property {string} [status]         Live detail, "7:35 - 4th"
+   * @property {string} [tv]
+   * @property {string} [line]           "UTAH -2.5"
+   * @property {boolean} [neutral]
+   * @property {Side} away
+   * @property {Side} home
+   * @property {"away"|"home"|null} [winner]
+   * @property {WinProb} [wp]
+   */
+
+  const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => MAP[c]);
+  /** A URL safe to put in href or src: http(s), or relative to the page. Anything with another
+   * scheme (javascript:, data:) becomes "". */
+  const safeUrl = (u) => { const s = String(u == null ? "" : u).trim(); return /^[a-z][a-z0-9+.-]*:/i.test(s) && !/^https?:/i.test(s) ? "" : s; };
+
+  // ---------- numbers ----------
+
+  /** A win probability as text: whole percents, one decimal past 99 or under 1, never a false
+   * 100% or 0% unless the game is final. */
+  function winPct(p, final) {
+    if (p == null || !Number.isFinite(p)) return "";
+    if (final) return Math.round(p * 100) + "%";
+    p = Math.min(Math.max(p, 0.001), 0.999);
+    return (p * 100).toFixed(p < 0.01 || p > 0.99 ? 1 : 0) + "%";
+  }
+
+  /** "1st 7:35" for a moment in seconds from kickoff; "OT" past regulation. */
+  function clockAt(t) {
+    if (t >= 3600) return "OT";
+    const q = Math.floor(t / 900), left = 900 - (t % 900);
+    return `${["1st", "2nd", "3rd", "4th"][q]} ${Math.floor(left / 60)}:${String(Math.round(left % 60)).padStart(2, "0")}`;
+  }
+
+  /** The score at a moment: the last change at or before it, or null past what the track covers. */
+  function scoreAt(sc, t, scTo) {
+    if (!sc || !sc.length || t > (scTo == null ? Infinity : scTo)) return null;
+    let s = null;
+    for (const e of sc) {
+      if (e[0] > t) break;
+      s = e;
+    }
+    return s;
+  }
+
+  // ---------- colors ----------
+
+  const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : /^#[0-9a-f]{3}$/i.test(c || "") ? "#" + c.slice(1).replace(/./g, "$&$&") : "#666666");
+  const rgb = (c) => [1, 3, 5].map((k) => parseInt(safeColor(c).slice(k, k + 2), 16));
+  const colorDistance = (x, y) => { const a = rgb(x), b = rgb(y); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+  /** WCAG relative luminance, 0 (black) to 1 (white). */
+  const luminance = (c) => {
+    const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  /** Two colors that tell the teams apart: each team's own, unless they're too alike, when one
+   * takes its alternate if that's usable: far enough from the other, and neither near white nor
+   * near black, which vanish behind the chart's light shading in one theme or the other. When
+   * neither alternate is usable both keep their own; the chart's halves still say which is which. */
+  function teamColors(a, b) {
+    let ca = safeColor(a && a.color), cb = safeColor(b && b.color);
+    if (colorDistance(ca, cb) < 90) {
+      const usable = (t, other) => t && t.alt && luminance(safeColor(t.alt)) >= 0.03 && luminance(safeColor(t.alt)) < 0.7 && colorDistance(safeColor(t.alt), other) >= 90;
+      if (usable(a, cb)) ca = safeColor(a.alt);
+      else if (usable(b, ca)) cb = safeColor(b.alt);
+    }
+    return [ca, cb];
+  }
+
+  // ---------- small pieces ----------
+
+  /** The team with the ball: a small football, outlined in white so it reads on a team color. */
+  const BALL = '<svg class="cfb-ball" viewBox="0 0 22 14" role="img" aria-label="Has the ball"><title>Has the ball</title><ellipse cx="11" cy="7" rx="10" ry="6" fill="#8a4b22" stroke="#fff" stroke-width="1.2"/><path d="M7 7h8M9 5.4v3.2M11 5.4v3.2M13 5.4v3.2" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/></svg>';
+
+  /** A team's logo, with its dark-background logo swapped in by CSS in dark mode. */
+  function logo(side, cls) {
+    const c = "cfb-logo" + (cls ? " " + cls : "");
+    if (!side || !safeUrl(side.logo)) return `<span class="${c}" aria-hidden="true"></span>`;
+    if (!safeUrl(side.logoDark) || side.logoDark === side.logo) return `<img class="${c}" alt="" loading="lazy" src="${esc(safeUrl(side.logo))}">`;
+    return `<img class="${c} cfb-light" alt="" loading="lazy" src="${esc(safeUrl(side.logo))}"><img class="${c} cfb-dark" alt="" loading="lazy" src="${esc(safeUrl(side.logoDark))}">`;
+  }
+
+  /** "Sat 7:30PM", "Sat · TBA". opts: withDay (default true), locale, timeZone. */
+  function kickoff(g, opts) {
+    const o = opts || {};
+    const d = new Date(g.date);
+    const day = d.toLocaleDateString(o.locale, { weekday: "short", timeZone: o.timeZone });
+    if (g.timeValid === false) return o.withDay === false ? "TBA" : `${day} · TBA`;
+    const t = d.toLocaleTimeString(o.locale, { hour: "numeric", minute: "2-digit", timeZone: o.timeZone }).replace(":00", "").replace(/\s/g, "");
+    return o.withDay === false ? t : `${day} ${t}`;
+  }
+
+  const scored = (g) => !g.canceled && (g.state === "in" || g.state === "post");
+
+  /** Status line: LIVE and the clock, Final, Canceled, or the kickoff; then TV and the line. */
+  function when(g, opts) {
+    const s = g.canceled ? "Canceled" : g.postponed ? "Postponed"
+      : g.state === "in" ? `<span class="cfb-pill cfb-live">LIVE</span> ${esc(g.status || "")}`
+      : g.state === "post" ? esc(g.status && /final/i.test(g.status) ? g.status : "Final")
+      : esc(kickoff(g, opts));
+    const bits = [s, g.tv && g.state !== "post" ? esc(g.tv) : "", g.line && g.state === "pre" ? esc(g.line) : ""];
+    return bits.filter(Boolean).join(" · ");
+  }
+
+  /** Away over home: logo, rank, name, ball, record, badge, and the score once it's on (the
+   * leader's or winner's bold, the loser faded) or the pregame odds. opts.odds: "favorite"
+   * (default), "both" or "none". */
+  function teams(g, opts) {
+    const o = opts || {};
+    const on = scored(g);
+    const row = (key) => {
+      const s = g[key], other = g[key === "home" ? "away" : "home"];
+      const cls = g.state === "post" && g.winner ? (g.winner === key ? "cfb-won" : "cfb-lost")
+        : on && s.score != null && other.score != null && s.score > other.score ? "cfb-ahead" : "";
+      let right = "";
+      if (on && s.score != null) right = esc(s.score);
+      else if (!on && !g.canceled && !g.postponed && g.state === "pre" && s.winOdds != null && (o.odds === "both" || (o.odds !== "none" && s.winOdds >= 0.5))) {
+        right = `<span class="cfb-odds" title="ESPN's odds of winning">${winPct(s.winOdds)}</span>`;
+      }
+      const name = safeUrl(s.href) ? `<a class="cfb-tlink" href="${esc(safeUrl(s.href))}">${esc(s.name)}</a>` : esc(s.name);
+      return `<div class="cfb-trow ${cls}">${logo(s)}<span class="cfb-nm">${s.rank ? `<span class="cfb-rk">${esc(s.rank)}</span>` : ""}${name}${g.state === "in" && s.ball ? BALL : ""}${s.record ? `<span class="cfb-rec">${esc(s.record)}</span>` : ""}${s.badge ? `<span class="cfb-badge">${esc(s.badge)}</span>` : ""}</span><span class="cfb-sc">${right}</span></div>`;
+    };
+    return `<div class="cfb-teams">${row("away")}${row("home")}</div>`;
+  }
+
+  /** r/CFB game threads are posted by u/CFB_Referee with full school names, while ESPN's short
+   * names abbreviate ("Kansas St"), so the search asks for the title words the names agree on.
+   * Every term is ANDed: without it Reddit matches any one of them. */
+  function threadQuery(g) {
+    const words = (s) => String((s && (s.short || s.name)) || "").split(/\s+/).filter((w) => w && !/^(st\.?|state)$/i.test(w) && /^[\p{L}\p{N}&'.-]+$/u.test(w));
+    return ["author:CFB_Referee", 'title:"Game Thread"', ...[...words(g.away), ...words(g.home)].map((w) => "title:" + w)].join(" AND ");
+  }
+
+  /** ESPN Gamecast, the r/CFB game thread (from two hours before kickoff, when the newest match
+   * is this year's thread), and live posts on X. opts.now: the time (ms), for tests. */
+  function links(g, opts) {
+    const now = (opts && opts.now) != null ? opts.now : Date.now();
+    const threadOpen = !g.canceled && g.timeValid !== false && now >= new Date(g.date).getTime() - 2 * 3600e3;
+    const ext = 'target="_blank" rel="noopener"';
+    return `<div class="cfb-links"><a href="https://www.espn.com/college-football/game/_/gameId/${encodeURIComponent(g.id)}" ${ext} title="ESPN Gamecast">ESPN</a>${threadOpen ? `<a href="https://www.reddit.com/r/CFB/search/?q=${encodeURIComponent(threadQuery(g))}&amp;restrict_sr=1&amp;sort=new" ${ext} title="The r/CFB game thread">r/CFB</a>` : ""}<a href="https://x.com/search?q=${encodeURIComponent(`${g.away.name} ${g.home.name}`)}&amp;f=live" ${ext} title="Live posts on X">X</a></div>`;
+  }
+
+  // ---------- the chart ----------
+
+  let charts = 0; // ids for each chart's clip paths: a game's chart can be on the page twice
+
+  /** The points a chart draws: in game order, and for a final game ending at its winner (ESPN's
+   * last play-by-play point can stop short of the result). */
+  function chartPoints(g) {
+    let pts = ((g.wp && g.wp.pts) || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    pts = pts.filter((p, i) => i === 0 || p[0] >= pts[i - 1][0]);
+    const end = g.state === "post" && g.winner ? (g.winner === "home" ? 1000 : 0) : null;
+    if (end != null && pts.length && pts[pts.length - 1][1] !== end) pts = [...pts, [pts[pts.length - 1][0], end]];
+    return pts;
+  }
+
+  /** ESPN's in-game win probability: away on top, home below, shaded toward whoever leads in that
+   * team's color, with quarter lines. Scrub it (pointer, finger, or arrow keys once focused) for
+   * the clock, both teams' odds and the score at that moment. Empty when there's nothing to draw.
+   * opts.label: the accessible name's lead ("ESPN win probability"). */
+  function chart(g, opts) {
+    const o = opts || {};
+    const pts = chartPoints(g);
+    if (pts.length < 2 || g.canceled) return "";
+    const W = 300, H = 80, mid = H / 2, last = pts[pts.length - 1], tMax = Math.max(3600, last[0]);
+    const X = (t) => ((t / tMax) * W).toFixed(1), Y = (v) => ((Math.min(Math.max(v, 0), 1000) / 1000) * H).toFixed(1);
+    const line = pts.map(([t, v]) => `${X(t)},${Y(v)}`).join(" ");
+    const area = `0,${mid} ${line} ${X(last[0])},${mid}`;
+    const [ca, ch] = teamColors(g.away, g.home);
+    const id = "cfbwp" + String(g.id).replace(/[^0-9A-Za-z]/g, "") + "_" + ++charts;
+    const quarters = [900, 1800, 2700].map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="cfb-q"/>`).join("");
+    const qLabels = ["1st", "2nd", "3rd", "4th"].map((q, n) => `<span style="left:${(((n * 900 + 450) / tMax) * 100).toFixed(1)}%">${q}</span>`).join("")
+      + (tMax > 3600 ? `<span style="left:${(((3600 + tMax) / 2 / tMax) * 100).toFixed(1)}%">OT</span>` : "");
+    const final = g.state === "post" || !!(g.wp && g.wp.final);
+    const now = last[1] / 1000;
+    // The track covers the whole chart unless a live feed has drawn past it and the score has
+    // moved on since: then the moments after it have no score to show.
+    const sc = (g.wp && g.wp.sc) || null, end = sc && sc[sc.length - 1];
+    const settled = end && end[1] === g.away.score && end[2] === g.home.score;
+    const scTo = g.wp && g.wp.scTo != null && !settled ? g.wp.scTo : null;
+    const data = { pts, tMax, final, sc, scTo, away: g.away.abbr, home: g.home.abbr };
+    const lab = (s, p) => `<div class="cfb-wp-lab"><span>${esc(s.abbr || s.name)}<i class="cfb-wp-s"></i></span><b data-now="${winPct(p, final)}">${winPct(p, final)}</b></div>`;
+    const label = `${o.label || "ESPN win probability"}: ${g.away.abbr || g.away.name} ${winPct(1 - now, final)}, ${g.home.abbr || g.home.name} ${winPct(now, final)}`;
+    return `<figure class="cfb-wp" aria-label="${esc(label)}">${lab(g.away, 1 - now)}<div class="cfb-wp-plot" tabindex="0" role="slider" aria-label="${esc(label)}. Use the arrow keys to move through the game." aria-valuemin="0" aria-valuemax="${pts.length - 1}" aria-valuenow="${pts.length - 1}" aria-valuetext="${esc(label)}" data-cfb-wp="${esc(JSON.stringify(data))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>${quarters}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="cfb-m"/><polygon points="${area}" style="fill:${ca}" clip-path="url(#${id}a)" class="cfb-f"/><polygon points="${area}" style="fill:${ch}" clip-path="url(#${id}h)" class="cfb-f"/><polyline points="${line}" class="cfb-l"/></svg><div class="cfb-wp-hl" hidden><span class="cfb-wp-t"></span></div></div><div class="cfb-wp-q" aria-hidden="true">${qLabels}</div>${lab(g.home, now)}</figure>`;
+  }
+
+  /** What a chart shows at point i: the moment, the clock ("Final" at the end of a final game),
+   * both teams' odds, and the score then (null where the track doesn't reach). */
+  function readout(data, i) {
+    const pts = data.pts, lastI = pts.length - 1;
+    i = Math.min(Math.max(i, 0), lastI);
+    const [t, v] = pts[i], p = v / 1000, fin = data.final && i === lastI;
+    const s = scoreAt(data.sc, t, data.scTo);
+    return {
+      i, t, pHome: p,
+      clock: fin ? "Final" : clockAt(t),
+      away: winPct(1 - p, fin), home: winPct(p, fin),
+      score: s ? { away: s[1], home: s[2] } : null,
+    };
+  }
+
+  /** The point at or before a fraction (0-1) of the chart's width, or -1 past the last play. */
+  function indexAt(data, frac) {
+    const t = Math.min(1, Math.max(0, frac)) * data.tMax, pts = data.pts;
+    if (t > pts[pts.length - 1][0]) return -1;
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pts[m][0] <= t) lo = m; else hi = m - 1; }
+    return lo;
+  }
+
+  const dataCache = new WeakMap();
+  const dataOf = (plot) => {
+    let d = dataCache.get(plot);
+    if (!d) { try { d = JSON.parse(plot.getAttribute("data-cfb-wp")); } catch (e) { d = null; } if (d) dataCache.set(plot, d); }
+    return d;
+  };
+  const plotOf = (el) => (el && el.closest ? el.closest(".cfb-wp-plot") : null);
+
+  function show(plot, i) {
+    const data = dataOf(plot), fig = plot.closest(".cfb-wp");
+    if (!data || !fig) return;
+    if (i < 0) return reset(plot);
+    const r = readout(data, i);
+    const hl = plot.querySelector(".cfb-wp-hl");
+    hl.hidden = false;
+    hl.style.left = `${((r.t / data.tMax) * 100).toFixed(2)}%`;
+    hl.querySelector(".cfb-wp-t").textContent = r.clock;
+    const [top, bottom] = fig.querySelectorAll(".cfb-wp-lab b");
+    top.textContent = r.away; bottom.textContent = r.home;
+    const [sTop, sBottom] = fig.querySelectorAll(".cfb-wp-s");
+    sTop.textContent = r.score ? r.score.away : ""; sBottom.textContent = r.score ? r.score.home : "";
+    plot.setAttribute("aria-valuenow", String(r.i));
+    plot.setAttribute("aria-valuetext", `${r.clock}: ${data.away} ${r.away}, ${data.home} ${r.home}${r.score ? `, score ${r.score.away}-${r.score.home}` : ""}`);
+    plot._cfbAt = r.i;
+  }
+
+  function reset(plot) {
+    const fig = plot.closest(".cfb-wp"), data = dataOf(plot);
+    const hl = plot.querySelector(".cfb-wp-hl");
+    if (hl) hl.hidden = true;
+    if (!fig) return;
+    for (const b of fig.querySelectorAll(".cfb-wp-lab b")) b.textContent = b.getAttribute("data-now");
+    for (const s of fig.querySelectorAll(".cfb-wp-s")) s.textContent = "";
+    if (data) plot.setAttribute("aria-valuenow", String(data.pts.length - 1));
+    plot._cfbAt = undefined;
+  }
+
+  function fromPointer(e) {
+    const plot = plotOf(e.target);
+    if (!plot) return;
+    const data = dataOf(plot);
+    if (!data) return;
+    const box = plot.getBoundingClientRect();
+    show(plot, indexAt(data, box.width ? (e.clientX - box.left) / box.width : 1));
+  }
+
+  function fromKey(e) {
+    const plot = plotOf(e.target);
+    if (!plot || e.target !== plot) return;
+    const data = dataOf(plot);
+    if (!data) return;
+    const lastI = data.pts.length - 1, at = plot._cfbAt == null ? lastI : plot._cfbAt;
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+    if (step) show(plot, Math.min(Math.max(at + step, 0), lastI));
+    else if (e.key === "Home") show(plot, 0);
+    else if (e.key === "End") show(plot, lastI);
+    else if (e.key === "Escape") reset(plot);
+    else return;
+    e.preventDefault();
+  }
+
+  /** Wires up every chart under root (default: document), now and as charts are redrawn: event
+   * delegation, so call it once. Returns a function that undoes it. */
+  function attach(rootEl) {
+    const r = rootEl || document;
+    if (r._cfbDetach) return r._cfbDetach;
+    // A mouse leaving the chart resets it. A finger lifting doesn't: the moment it last touched
+    // stays up until the next touch somewhere else, so a tap can be read.
+    let held = null;
+    const out = (e) => { const p = plotOf(e.target); if (p && e.pointerType !== "touch" && plotOf(e.relatedTarget) !== p && e.target.ownerDocument.activeElement !== p) reset(p); };
+    const down = (e) => {
+      const p = plotOf(e.target);
+      if (held && held !== p) { reset(held); held = null; }
+      if (p && e.pointerType === "touch") held = p;
+      fromPointer(e);
+    };
+    const blur = (e) => { const p = plotOf(e.target); if (p && e.target === p) reset(p); };
+    r.addEventListener("pointermove", fromPointer);
+    r.addEventListener("pointerdown", down);
+    r.addEventListener("pointerout", out);
+    r.addEventListener("keydown", fromKey);
+    r.addEventListener("focusout", blur);
+    r._cfbDetach = () => {
+      r.removeEventListener("pointermove", fromPointer);
+      r.removeEventListener("pointerdown", down);
+      r.removeEventListener("pointerout", out);
+      r.removeEventListener("keydown", fromKey);
+      r.removeEventListener("focusout", blur);
+      delete r._cfbDetach;
+    };
+    return r._cfbDetach;
+  }
+
+  // ---------- the card ----------
+
+  const attrs = (a) => Object.entries(a || {}).filter(([k]) => /^[a-z][a-z0-9-]*$/i.test(k)).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
+
+  /** A game card: status, teams, chart and links, with slots for each site's own content.
+   * opts:
+   *   className  extra classes for the card
+   *   attrs      extra attributes ({ "data-why": "123", style: "--pick:#c00" }); values are escaped
+   *   meta       HTML at the right of the status line (stars, tags)
+   *   body       HTML after the teams (a verdict, a reason, a stakes table)
+   *   chart      true / false; default: when there's a chart to draw
+   *   foot       HTML at the left of the footer (a "Why" button)
+   *   links      false to leave out the ESPN / r/CFB / X links
+   *   below      HTML after the footer (an expanding panel)
+   *   odds, now, locale, timeZone, label: passed to teams(), links(), kickoff(), chart() */
+  function card(g, opts) {
+    const o = opts || {};
+    const st = g.canceled ? "canceled" : g.state;
+    const showChart = o.chart !== false && (o.chart === true || scored(g));
+    return `<article class="cfb-card cfb-${st}${o.className ? " " + esc(o.className) : ""}" data-gid="${esc(g.id)}"${attrs(o.attrs)}><div class="cfb-meta"><span class="cfb-when">${when(g, o)}</span>${o.meta ? `<span class="cfb-meta-r">${o.meta}</span>` : ""}</div>${teams(g, o)}${o.body || ""}${showChart ? chart(g, o) : ""}${o.foot || o.links !== false ? `<div class="cfb-foot">${o.foot || "<span></span>"}${o.links !== false ? links(g, o) : ""}</div>` : ""}${o.below || ""}</article>`;
+  }
+
+  return {
+    version: "0.2.0",
+    esc, safeUrl, winPct, clockAt, scoreAt,
+    safeColor, colorDistance, luminance, teamColors,
+    BALL, logo, kickoff, when, teams, threadQuery, links,
+    chartPoints, chart, readout, indexAt, attach,
+    card,
+  };
+});

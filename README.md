@@ -76,13 +76,25 @@ Want deeper historical stats (play-by-play, drives, player stats going back year
 [College Football Data](https://collegefootballdata.com) API has them, with a free key, via
 [cfbd-mcp-server](https://github.com/lenwood/cfbd-mcp-server). Add it alongside this one.
 
+## The shared UI
+
+[`ui/`](ui/README.md) holds the game card and in-game win-probability chart that Title Paths and
+Gameday Stakes both draw: one dependency-free script and stylesheet, each site pinned to a
+release tag through a git submodule. See [ui/README.md](ui/README.md) for the API, the game
+model, theming and accessibility.
+
 ## Develop
 
 ```bash
 npm install
-npm test            # end to end over stdio, against fixtures; no network
-node mcp/server.mjs # stdio; point a client at it
+npm test             # MCP server end to end over stdio, UI builders and DOM; no network
+npm run test:e2e     # UI demo in Chromium (first: npx playwright install chromium)
+npm run demo         # UI demo at http://localhost:8790/ui/demo.html
+node mcp/server.mjs  # the MCP server on stdio; point a client at it
 ```
+
+CI runs `npm test` on Node 20 and 22, and the browser tests, on every pull request. Note
+user-facing changes in [CHANGELOG.md](CHANGELOG.md).
 
 `CFB_KIT_TITLEPATHS` and `CFB_KIT_STAKES` point the server at other sources: a URL, or a
 folder laid out like the sites (`<league>/page-data.json`, `data.json`).

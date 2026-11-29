@@ -1,0 +1,28 @@
+# Changelog
+
+Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
+sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
+
+## 0.2.0
+
+**Added**
+
+- `ui/`: the shared game card and win-probability chart (`cfb-ui.js`, `cfb-ui.css`), drawn from
+  Gameday Stakes' and Title Paths' three copies of the chart, with what each had that the others
+  didn't:
+  - Gameday Stakes: the score at the scrubbed moment, and a final game's line ending at its winner.
+  - Title Paths: "Final" at the end of a finished game, and no false 100%/0% before it's over.
+  - Title weekend posters: an alternate color when the two teams' colors are too alike (in the
+    chart, only an alternate that isn't near black or white, which vanish in one theme).
+- New in the chart: keyboard scrubbing (a focusable slider with a spoken readout), and a tap's
+  readout staying up after the finger lifts.
+- New in the card: any slot content (`meta`, `body`, `foot`, `below`); links that aren't
+  http(s) or relative are dropped.
+- Colors that meet WCAG AA in both themes. Both sites' records (3.2:1 light, 3.7:1 dark) and
+  dark-mode LIVE pill (2.4:1) didn't.
+- A demo page (`npm run demo`), DOM tests, and browser tests with an axe scan, run in CI.
+
+## 0.1.0
+
+- The local MCP server: title odds, what-ifs, tiebreaks, root-for, odds moves, the playoff
+  field, top games, teams, and ESPN scores, summaries, rankings and schedules.
