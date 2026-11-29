@@ -172,10 +172,11 @@ test("when: the line only before kickoff, TV until it's over", () => {
 });
 
 test("card: slots in order, classes by state, chart and links switchable", () => {
-  const html = UI.card(live(), { className: "mine", meta: "<i>M</i>", body: "<i>B</i>", foot: "<i>F</i>", below: "<i>W</i>", attrs: { "data-x": 'a"b', "on click": "bad" } });
+  const html = UI.card(live(), { className: "mine", tags: "<i>T</i>", meta: "<i>M</i>", body: "<i>B</i>", afterChart: "<i>A</i>", foot: "<i>F</i>", below: "<i>W</i>", attrs: { "data-x": 'a"b', "on click": "bad" } });
   assert.match(html, /^<article class="cfb-card cfb-in mine" data-gid="401856874" data-x="a&quot;b">/);
   assert.doesNotMatch(html, /on click/);
-  const order = ["cfb-meta", "<i>M</i>", "cfb-teams", "<i>B</i>", "cfb-wp", "<i>F</i>", "cfb-links", "<i>W</i>"].map((s) => html.indexOf(s));
+  assert.match(html, /<span class="cfb-when">.*ESPN2 <i>T<\/i><\/span>/);
+  const order = ["cfb-meta", "<i>T</i>", "<i>M</i>", "cfb-teams", "<i>B</i>", "cfb-wp", "<i>A</i>", "<i>F</i>", "cfb-links", "<i>W</i>"].map((s) => html.indexOf(s));
   assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `order: ${order}`);
   assert.doesNotMatch(UI.card(live(), { chart: false }), /cfb-wp/);
   assert.doesNotMatch(UI.card(live(), { links: false }), /cfb-links|cfb-foot/);

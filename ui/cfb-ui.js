@@ -357,9 +357,11 @@
    * opts:
    *   className  extra classes for the card
    *   attrs      extra attributes ({ "data-why": "123", style: "--pick:#c00" }); values are escaped
-   *   meta       HTML at the right of the status line (stars, tags)
+   *   tags       HTML after the status, on its left ("Biggest", "Upset" pills)
+   *   meta       HTML at the right of the status line (stars)
    *   body       HTML after the teams (a verdict, a reason, a stakes table)
    *   chart      true / false; default: when there's a chart to draw
+   *   afterChart HTML after the chart (what the result did, live odds without a chart)
    *   foot       HTML at the left of the footer (a "Why" button)
    *   links      false to leave out the ESPN / r/CFB / X links
    *   below      HTML after the footer (an expanding panel)
@@ -368,7 +370,7 @@
     const o = opts || {};
     const st = g.canceled ? "canceled" : g.state;
     const showChart = o.chart !== false && (o.chart === true || scored(g));
-    return `<article class="cfb-card cfb-${st}${o.className ? " " + esc(o.className) : ""}" data-gid="${esc(g.id)}"${attrs(o.attrs)}><div class="cfb-meta"><span class="cfb-when">${when(g, o)}</span>${o.meta ? `<span class="cfb-meta-r">${o.meta}</span>` : ""}</div>${teams(g, o)}${o.body || ""}${showChart ? chart(g, o) : ""}${o.foot || o.links !== false ? `<div class="cfb-foot">${o.foot || "<span></span>"}${o.links !== false ? links(g, o) : ""}</div>` : ""}${o.below || ""}</article>`;
+    return `<article class="cfb-card cfb-${st}${o.className ? " " + esc(o.className) : ""}" data-gid="${esc(g.id)}"${attrs(o.attrs)}><div class="cfb-meta"><span class="cfb-when">${when(g, o)}${o.tags ? " " + o.tags : ""}</span>${o.meta ? `<span class="cfb-meta-r">${o.meta}</span>` : ""}</div>${teams(g, o)}${o.body || ""}${showChart ? chart(g, o) : ""}${o.afterChart || ""}${o.foot || o.links !== false ? `<div class="cfb-foot">${o.foot || "<span></span>"}${o.links !== false ? links(g, o) : ""}</div>` : ""}${o.below || ""}</article>`;
   }
 
   return {

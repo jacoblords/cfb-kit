@@ -16,7 +16,7 @@ sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
     chart, only an alternate that isn't near black or white, which vanish in one theme).
 - New in the chart: keyboard scrubbing (a focusable slider with a spoken readout), and a tap's
   readout staying up after the finger lifts.
-- New in the card: any slot content (`meta`, `body`, `foot`, `below`); links that aren't
+- New in the card: slots for each site's content (`tags`, `meta`, `body`, `afterChart`, `foot`, `below`); links that aren't
   http(s) or relative are dropped.
 - Colors that meet WCAG AA in both themes. Both sites' records (3.2:1 light, 3.7:1 dark) and
   dark-mode LIVE pill (2.4:1) didn't.

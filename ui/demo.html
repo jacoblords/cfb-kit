@@ -32,6 +32,7 @@
   const gallery = document.getElementById("gallery");
   gallery.innerHTML = CFB_DEMO_GAMES.map(({ title, game }, i) => {
     const slots = i < 2 ? {
+      tags: i === 0 ? `<span class="cfb-pill">Upset</span>` : "",
       meta: `<span class="demo-stars" aria-label="4 of 5 stars">★★★★☆</span>`,
       body: `<div class="demo-verdict" style="--pick:${CfbUI.safeColor(game.home.color)}">Root for <b>${CfbUI.esc(game.home.name)}</b></div>`,
       foot: `<button type="button" class="why">Why</button>`,

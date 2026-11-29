@@ -84,7 +84,7 @@ built and escaped itself.
 
 | Function | Returns |
 |---|---|
-| `card(game, opts)` | The whole card. `opts`: `className`, `attrs` (`{name: value}`, escaped), `meta` (HTML, right of the status line), `body` (HTML after the teams), `chart` (`true`/`false`, default: when there's one to draw), `foot` (HTML, left of the links), `links` (`false` to leave them out), `below` (HTML at the end), and the options of the functions below |
+| `card(game, opts)` | The whole card. `opts`: `className`, `attrs` (`{name: value}`, escaped), `tags` (HTML after the status, on its left), `meta` (HTML, right of the status line), `body` (HTML after the teams), `chart` (`true`/`false`, default: when there's one to draw), `afterChart` (HTML after the chart), `foot` (HTML, left of the links), `links` (`false` to leave them out), `below` (HTML at the end), and the options of the functions below |
 | `teams(game, {odds})` | The two team rows. `odds`: `"favorite"` (default), `"both"`, `"none"` |
 | `chart(game, {label})` | The chart, or `""` when there's nothing to draw |
 | `links(game, {now})` | ESPN, r/CFB (from 2 hours before kickoff), X |
