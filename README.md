@@ -83,11 +83,20 @@ Gameday Stakes both draw: one dependency-free script and stylesheet, each site p
 release tag through a git submodule. See [ui/README.md](ui/README.md) for the API, the game
 model, theming and accessibility.
 
+## Logos for the sites
+
+[`py/cfb_logos.py`](py/cfb_logos.py) is how the sites serve team and conference logos from
+their own domains: fetched from ESPN once at build time, named by content, carried between
+deploys in a bundle the site publishes, and never committed. The MCP doesn't use it: its `team`
+tool returns ESPN's own logo addresses, so the sites' copies aren't handed to anyone who
+installs it.
+
 ## Develop
 
 ```bash
 npm install
 npm test             # MCP server end to end over stdio, UI builders and DOM; no network
+python3 -m unittest discover -s test -p 'test_*.py'   # py/cfb_logos.py
 npm run test:e2e     # UI demo in Chromium (first: npx playwright install chromium)
 npm run demo         # UI demo at http://localhost:8790/ui/demo.html
 node mcp/server.mjs  # the MCP server on stdio; point a client at it
