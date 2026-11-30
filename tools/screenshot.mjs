@@ -7,6 +7,8 @@ const server = await serve(8792);
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 2, colorScheme: "light", timezoneId: "America/Denver", locale: "en-US" });
+  // Team logos are their schools' marks: the picture in the README uses a plain disk instead.
+  await page.route(/espncdn\.com/, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#9aa1ad"/></svg>' }));
   await page.goto("http://127.0.0.1:8792/ui/demo.html");
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await page.waitForLoadState("networkidle");

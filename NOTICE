@@ -1,0 +1,11 @@
+cfb-kit
+Copyright (c) 2026 Jacob Lords. The code is MIT licensed (see LICENSE).
+
+Not covered by that license: college football team and conference names, logos, colors and
+other marks, which belong to their schools and conferences. They appear in this repository only
+as data (names, ESPN's logo URLs, hex colors) used to say which team is which. No logo images
+are stored here; the demo's picture uses placeholder logos.
+
+cfb-kit isn't affiliated with or endorsed by the NCAA, ESPN, the College Football Playoff, or any
+school or conference. Its ESPN tools call ESPN's public, undocumented API from the user's own
+machine; the derived tools read data that Title Paths and Gameday Stakes publish.

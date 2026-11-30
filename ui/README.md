@@ -17,6 +17,9 @@ no build step.
 
 Try it: `npm run demo`, then open http://localhost:8790/ui/demo.html.
 
+Team logos come from wherever a site's data points (ESPN's servers, in the demo); cfb-ui stores
+none. They belong to their schools: see [NOTICE](../NOTICE).
+
 ## Use it
 
 ```html
