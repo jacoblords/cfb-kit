@@ -36,10 +36,13 @@
       meta: `<span class="demo-stars" aria-label="4 of 5 stars">★★★★☆</span>`,
       body: `<div class="demo-verdict" style="--pick:${CfbUI.safeColor(game.home.color)}">Root for <b>${CfbUI.esc(game.home.name)}</b></div>`,
       foot: `<button type="button" class="why">Why</button>`,
+      // what the result did to the title race (made-up moves), as both sites show it
+      afterChart: CfbUI.line("Title odds", CfbUI.titleMoves({ [game.home.id]: [0.84, 1], [game.away.id]: [0.16, 0], x1: [0.2, 0.1], x2: [0.62, 0.55], x3: [0.31, 0.27], x4: [0.05, 0.02] }, { team: (id) => ({ [game.home.id]: game.home, [game.away.id]: game.away, x1: { abbr: "ARIZ" }, x2: { abbr: "HOU" }, x3: { abbr: "BYU" }, x4: { abbr: "OKST" } })[id], me: game.home.id })),
     } : {};
     return `<section data-demo="${i}"><h2>${CfbUI.esc(title)}</h2>${CfbUI.card(game, slots)}</section>`;
   }).join("");
   CfbUI.attach(document);
+  CfbUI.tickers(document);
 
   const modes = ["system", "light", "dark"];
   document.getElementById("theme").addEventListener("click", (e) => {

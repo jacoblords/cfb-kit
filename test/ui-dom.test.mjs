@@ -127,3 +127,19 @@ test("a chart with the home team on top reads out top to bottom", () => {
   pointer(plot, "pointermove", 100 + (1629 / 3600) * 300 + 0.01);
   assert.deepEqual(labels(), [["14", "70%"], ["13", "30%"]]);
 });
+
+test("tickers: a line too long for its width scrolls (two copies, the second hidden); one that fits doesn't", () => {
+  doc.body.innerHTML = UI.line("Title odds", "<span>long</span>") + UI.line("Rank", "<span>short</span>");
+  const [long, short] = doc.querySelectorAll(".cfb-mv-track");
+  for (const [t, w, sw] of [[long, 200, 500], [short, 200, 100]]) {
+    Object.defineProperty(t, "clientWidth", { value: w });
+    Object.defineProperty(t.querySelector(".cfb-mv-run"), "scrollWidth", { value: sw });
+  }
+  UI.tickers(doc);
+  assert.equal(long.classList.contains("cfb-tick"), true);
+  assert.equal(long.querySelectorAll(".cfb-mv-run").length, 2);
+  assert.equal(long.querySelectorAll(".cfb-mv-run")[1].getAttribute("aria-hidden"), "true");
+  assert.equal(short.classList.contains("cfb-tick"), false);
+  UI.tickers(doc);
+  assert.equal(long.querySelectorAll(".cfb-mv-run").length, 2, "running it again doesn't add copies");
+});
