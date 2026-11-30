@@ -43,8 +43,12 @@ def _is_png(b):
     return isinstance(b, (bytes, bytearray)) and b[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def _name(b):
+    return hashlib.sha256(b).hexdigest()[:16]
+
+
 def load_bundle(src, get_bytes=None):
-    """The bundle a previous deploy published: {key: {"url": ESPN url, "png": base64 or None}}.
+    """The bundle a previous deploy published, as {key: {"url": ESPN url, "png": base64 or None}}.
     src is a URL (fetched with get_bytes) or a file path. Nothing published yet (a 404, or no
     file) is an empty bundle; any other failure raises, so a build can choose to stop rather than
     ask ESPN for every logo again."""
@@ -63,22 +67,24 @@ def load_bundle(src, get_bytes=None):
         with open(src, "rb") as f:
             raw = f.read()
     data = json.loads(raw)
-    if not isinstance(data, dict):
+    if not (isinstance(data, dict) and isinstance(data.get("keys"), dict) and isinstance(data.get("pngs"), dict)):
         raise ValueError(f"{src}: not a logo bundle")
+    pngs = {}
+    for h, b64 in data["pngs"].items():
+        try:
+            b = base64.b64decode(b64, validate=True) if isinstance(b64, str) else None
+        except ValueError:
+            continue
+        if _is_png(b) and _name(b) == h:
+            pngs[h] = b64
     out = {}
-    for key, v in data.items():
+    for key, v in data["keys"].items():
         if not (isinstance(v, dict) and isinstance(v.get("url"), str)):
             continue
-        png = v.get("png")
-        if png is None:
+        if v.get("png") is None:
             out[key] = {"url": v["url"], "png": None}
-        elif isinstance(png, str):
-            try:
-                b = base64.b64decode(png, validate=True)
-            except ValueError:
-                continue
-            if _is_png(b):
-                out[key] = {"url": v["url"], "png": png}
+        elif v["png"] in pngs:
+            out[key] = {"url": v["url"], "png": pngs[v["png"]]}
     return out
 
 
@@ -129,12 +135,22 @@ def write(bundle, root):
             paths[key] = None
             continue
         b = base64.b64decode(v["png"])
-        name = hashlib.sha256(b).hexdigest()[:16] + ".png"
+        name = _name(b) + ".png"
         p = os.path.join(d, name)
         if not os.path.exists(p):
             with open(p, "wb") as f:
                 f.write(b)
         paths[key] = "logos/" + name
+    # each image once (a team's dark logo is often its light one): {"keys": {key: {"url", "png":
+    # its hash or None}}, "pngs": {hash: base64}}
+    keys, pngs = {}, {}
+    for key, v in bundle.items():
+        if v["png"] is None:
+            keys[key] = {"url": v["url"], "png": None}
+        else:
+            h = _name(base64.b64decode(v["png"]))
+            pngs[h] = v["png"]
+            keys[key] = {"url": v["url"], "png": h}
     with open(os.path.join(root, BUNDLE), "w") as f:
-        json.dump(bundle, f, separators=(",", ":"), sort_keys=True)
+        json.dump({"keys": keys, "pngs": pngs}, f, separators=(",", ":"), sort_keys=True)
     return paths

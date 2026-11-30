@@ -71,11 +71,19 @@ class BundleAndFiles(unittest.TestCase):
             L.load_bundle("https://site.example/logos/all.json", lambda u: (_ for _ in ()).throw(http_error(u, 500)))
         self.assertEqual(L.load_bundle(os.path.join(self.root, "nope.json")), {})
 
-    def test_a_bundle_entry_that_isnt_a_png_is_dropped(self):
+    def test_a_bundle_entry_that_isnt_a_png_or_doesnt_match_its_name_is_dropped(self):
+        good = PNG("ok")
+        h = L._name(good)
         p = os.path.join(self.root, "b.json")
         with open(p, "w") as f:
-            json.dump({"a": {"url": "u", "png": base64.b64encode(b"<svg onload=x>").decode()}, "b": {"url": "u", "png": "%%%"}, "c": "junk", "d": {"url": "u", "png": B64("ok")}}, f)
-        self.assertEqual(set(L.load_bundle(p)), {"d"})
+            json.dump({"keys": {"a": {"url": "u", "png": "aaaaaaaaaaaaaaaa"}, "b": {"url": "u", "png": "bbbbbbbbbbbbbbbb"}, "c": "junk", "d": {"url": "u", "png": h}, "e": {"url": "u", "png": None}},
+                       "pngs": {"aaaaaaaaaaaaaaaa": base64.b64encode(b"<svg onload=x>").decode(), "bbbbbbbbbbbbbbbb": base64.b64encode(good).decode(), h: base64.b64encode(good).decode()}}, f)
+        self.assertEqual(set(L.load_bundle(p)), {"d", "e"})
+
+    def test_the_same_image_is_stored_once_in_the_bundle(self):
+        L.write({"team/1": {"url": "u1", "png": B64("same")}, "team/1/dark": {"url": "u1d", "png": B64("same")}}, self.root)
+        with open(os.path.join(self.root, L.BUNDLE)) as f:
+            self.assertEqual(len(json.load(f)["pngs"]), 1)
 
 
 class Version(unittest.TestCase):
