@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cfb-ui demo</title>
+<link rel="stylesheet" href="cfb-ui.css">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 24px; font: 15px/1.45 var(--cfb-font); background: color-mix(in srgb, var(--cfb-surface) 92%, var(--cfb-ink)); color: var(--cfb-ink); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between; max-width: 1240px; margin: 0 auto 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cfb-muted); margin: 0 0 6px; font-weight: 650; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(296px, 1fr)); gap: 16px; max-width: 1240px; margin: 0 auto; }
+  .demo-verdict { border-left: 3px solid var(--pick, var(--cfb-line)); padding-left: 10px; font-size: 14px; }
+  .demo-stars { color: #d39b00; letter-spacing: 1px; }
+  button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--cfb-line); background: var(--cfb-surface); color: var(--cfb-ink); cursor: pointer; }
+  .why { font-size: 13px; color: var(--cfb-muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>cfb-ui: game cards and win-probability charts</h1>
+  <span><button id="theme" type="button">Theme: system</button></span>
+</header>
+<main id="gallery" aria-live="off"></main>
+<script src="cfb-ui.js"></script>
+<script src="demo-games.js"></script>
+<script>
+  // Each demo game drawn as a card, with the slots a site would fill (stars, a verdict, a
+  // footer button) on the first two, to show where they go.
+  const gallery = document.getElementById("gallery");
+  gallery.innerHTML = CFB_DEMO_GAMES.map(({ title, game }, i) => {
+    const slots = i < 2 ? {
+      tags: i === 0 ? `<span class="cfb-pill">Upset</span>` : "",
+      meta: `<span class="demo-stars" aria-label="4 of 5 stars">★★★★☆</span>`,
+      body: `<div class="demo-verdict" style="--pick:${CfbUI.safeColor(game.home.color)}">Root for <b>${CfbUI.esc(game.home.name)}</b></div>`,
+      foot: `<button type="button" class="why">Why</button>`,
+    } : {};
+    return `<section data-demo="${i}"><h2>${CfbUI.esc(title)}</h2>${CfbUI.card(game, slots)}</section>`;
+  }).join("");
+  CfbUI.attach(document);
+
+  const modes = ["system", "light", "dark"];
+  document.getElementById("theme").addEventListener("click", (e) => {
+    const next = modes[(modes.indexOf(document.documentElement.dataset.theme || "system") + 1) % modes.length];
+    if (next === "system") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = next;
+    e.target.textContent = "Theme: " + next;
+  });
+</script>
+</body>
+</html>
