@@ -284,3 +284,35 @@ test("teamColors per theme: every demo team shows in both, and the chart carries
   assert.match(html, /style="--cfb-fl:#00225b;--cfb-fd:#b5a67c"/);
   assert.match(UI.chart(g, { colors: ["#000000", "#00225b"] }), /--cfb-fl:#000000;--cfb-fd:#(?!000000)[0-9a-f]{6}/, "a passed-in black is lightened for the dark theme");
 });
+
+test("titleMoveRows: a point or more, or any move that settles a team, biggest first", () => {
+  const abbr = { 1: "TTU", 2: "BYU", 3: "ARIZ", 4: "UTAH", 5: "HOU", 6: "KSU" };
+  const team = (id) => (abbr[id] ? { abbr: abbr[id] } : null);
+  // Title Paths' TCU-TTU (big12champs#74): a 16-point clinch and knockout said so
+  const rows = UI.titleMoveRows({ 1: [0.84, 1], 2: [0.16, 0], 3: [0.2, 0.1], 4: [0.996, 1], 5: [0.301, 0.304], 6: [0, 0], 99: [0.5, 0.9] }, { team });
+  assert.deepEqual(rows.map((r) => [r.abbr, r.d, r.fate]), [["TTU", 16, "clinched"], ["BYU", -16, "out"], ["ARIZ", -10, ""], ["UTAH", 0, "clinched"]]);
+  assert.deepEqual(UI.titleMoveRows({ 1: [0.5, "x"], 2: null }, { team }), [], "broken entries are left out");
+  assert.deepEqual(UI.titleMoveRows(null), []);
+});
+
+test("titleMoveRows: simulated odds settle within half a point of either end", () => {
+  const rows = UI.titleMoveRows({ a: [0.9, 0.996], b: [0.9, 0.99] }, { exact: false });
+  assert.equal(rows.find((r) => r.id === "a").fate, "clinched");
+  assert.equal(rows.find((r) => r.id === "b").fate, "");
+  assert.equal(UI.settles(0.996, 1, true), true);
+  assert.equal(UI.settles(0.996, 0.999, false), false);
+});
+
+test("titleMoves: the run, clinched and out in words, swings with arrows read in words, your team underlined", () => {
+  const html = UI.titleMoves({ 1: [0.84, 1], 2: [0.16, 0], 3: [0.2, 0.1] }, { team: (id) => ({ abbr: { 1: "TTU", 2: "BYU", 3: '<b>X"' }[id] }), me: 2 });
+  assert.match(html, /<span class="cfb-mv"><b>TTU<\/b><span class="cfb-delta cfb-up">clinched<\/span><\/span>/);
+  assert.match(html, /<span class="cfb-mv cfb-me"><b>BYU<\/b><span class="cfb-delta cfb-down">out<\/span><\/span>/);
+  assert.match(html, /<b>&lt;b&gt;X&quot;<\/b><span class="cfb-delta cfb-down"><span aria-hidden="true">&#9660;10<\/span><span class="cfb-vh"> down 10 points<\/span>/);
+  assert.equal(UI.titleMoves({}), "");
+});
+
+test("line: a label, the run in a track that can scroll; nothing for nothing", () => {
+  assert.equal(UI.line("Title odds", ""), "");
+  const html = UI.line("Title <odds>", "<span>r</span>", { className: "gc-moved fresh" });
+  assert.equal(html, '<div class="cfb-line gc-moved fresh"><span class="cfb-lbl">Title &lt;odds&gt;</span><div class="cfb-mv-track"><div class="cfb-mv-belt"><span class="cfb-mv-run"><span>r</span></span></div></div></div>');
+});

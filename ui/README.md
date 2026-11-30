@@ -97,6 +97,8 @@ built and escaped itself.
 | `logo(side, cls)`, `BALL` | A team logo (light and dark), the possession football |
 | `winPct(p, final)` | "68%", "99.6%", and "100%" only when final |
 | `clockAt(t)`, `scoreAt(sc, t, scTo)`, `readout(data, i)`, `indexAt(data, frac)` | What the chart shows at a moment |
+| `titleMoves(moved, {team, me, exact})`, `titleMoveRows()` | What a finished game did to the title races: `moved` is `{team id: [odds before, odds after]}`; each team moved a point or more, and any clinched or knocked out by any amount ("clinched" / "out"), biggest first. `team(id)` returns `{abbr}`, or null to leave a team out; `me` underlines the site's own |
+| `line(label, run, {className})`, `tickers(root)` | A labeled line of entries (`titleMoves()`, or a site's own `<span class="cfb-mv">` ones) that scrolls as a ticker when too long; call `tickers()` after drawing |
 | `teamColors(a, b, theme)`, `shownColor(team, theme)`, `safeColor`, `luminance`, `colorDistance` | Team colors that show in a theme (`"light"` or `"dark"`): a team's own, else its alternate if that's a color, else its own lightened or darkened. The chart carries both themes' colors and the stylesheet picks one |
 | `threadQuery(game)` | The r/CFB search for the game thread |
 | `esc`, `safeUrl`, `safeSrc` | Escaping; links allow http(s) and relative URLs, images also inlined rasters (`data:image/png;base64,…`) |
@@ -119,7 +121,7 @@ Point them at a site's own tokens:
 | `--cfb-faint` | records | `#6e7585` / `#808999` |
 | `--cfb-line` | borders, quarter lines | `#d9dde5` / `#29303c` |
 | `--cfb-chip` | pill backgrounds | `#e9ebf0` / `#1c222c` |
-| `--cfb-good` | badges ("you", "pick") | `#11795a` / `#44c99a` |
+| `--cfb-good`, `--cfb-bad` | badges ("you", "pick"), a move up / a move down | `#11795a` / `#44c99a`, `#b8322a` / `#ff8173` |
 | `--cfb-live`, `--cfb-on-live` | the LIVE pill and its text, live card border | `#b8322a` on `#fff` / `#ff8173` on `#151a22` |
 | `--cfb-accent` | links, focus ring | `#1c48c9` / `#85a6ff` |
 | `--cfb-radius`, `--cfb-font` | card corners, typeface | `14px`, Inter then system |

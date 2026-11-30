@@ -3,6 +3,20 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.4.0
+
+**Added**
+
+- `titleMoves(moved, {team, me, exact})` and `titleMoveRows()`: the "Title odds" line on a finished
+  game's card, which both sites drew from their own copies. Each team the result moved by a point
+  or more, and any it clinched or knocked out by any amount, which reads "clinched" or "out" in
+  place of its swing (Title Paths' fix in big12champs#74, which Gameday Stakes' copy never had: it
+  showed "TTU ▲16 BYU ▼16" for a clinch, and dropped a clinch under a point entirely).
+- `line(label, run)` and `tickers(root)`: a labeled line of entries that scrolls as a ticker when
+  it's too long for its card, also copied in both sites. Under reduced motion it stays still,
+  scrolls by hand, and fades only its far end, so the first entry reads whole.
+- `settles(a, b, exact)`, and a `--cfb-bad` color token for a move down.
+
 ## 0.3.0
 
 **Added**

@@ -413,6 +413,71 @@
     return r._cfbDetach;
   }
 
+  // ---------- what a result did: title odds, and lines that scroll when they're long ----------
+
+  /** Whether a move settled a team's fate: from in doubt to certain, either way. Recorded moves
+   * are exact (0 and 1 are proofs); a simulated pair counts within half a point of either end,
+   * since a sample that never went the other way isn't a proof. */
+  function settles(a, b, exact) {
+    const end = exact === false ? (p) => p <= 0.005 || p >= 0.995 : (p) => p <= 0 || p >= 1;
+    return end(a) !== end(b);
+  }
+
+  /** What a finished game did to the title races, as rows: each team it moved by a point or more,
+   * and any it clinched or knocked out by any amount (which reads "clinched" or "out" in place of
+   * its swing, whether it was 16 points or rounds away). Biggest swing first.
+   * moved: {team id: [odds before, odds after]}. opts.team(id): the team ({abbr}) or null to leave
+   * it out (one the site doesn't show). opts.exact: false for simulated odds. */
+  function titleMoveRows(moved, opts) {
+    const o = opts || {};
+    if (!moved || typeof moved !== "object") return [];
+    return Object.entries(moved)
+      .map(([id, v]) => {
+        const ok = Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+        const d = ok ? Math.round((v[1] - v[0]) * 100) : 0;
+        const fate = ok && settles(v[0], v[1], o.exact) ? (v[1] >= (o.exact === false ? 0.995 : 1) ? "clinched" : "out") : "";
+        const t = o.team ? o.team(id) : { abbr: id };
+        return { id, abbr: t && (t.abbr || t.name), d, fate, before: ok ? v[0] : null, after: ok ? v[1] : null };
+      })
+      .filter((r) => r.abbr && (r.d !== 0 || r.fate))
+      .sort((x, y) => Math.abs(y.d) - Math.abs(x.d) || y.d - x.d || (x.fate === "clinched" ? -1 : y.fate === "clinched" ? 1 : 0));
+  }
+
+  /** titleMoveRows() as a run of entries for line(): "TTU clinched · BYU out · ARIZ ▼10", the
+   * site's own team (opts.me, an id) underlined. "" when nothing moved. */
+  function titleMoves(moved, opts) {
+    const o = opts || {};
+    return titleMoveRows(moved, o).map(({ id, abbr, d, fate }) => `<span class="cfb-mv${o.me != null && String(o.me) === id ? " cfb-me" : ""}"><b>${esc(abbr)}</b>${fate
+      ? `<span class="cfb-delta ${fate === "clinched" ? "cfb-up" : "cfb-down"}">${fate}</span>`
+      : `<span class="cfb-delta ${d > 0 ? "cfb-up" : "cfb-down"}"><span aria-hidden="true">${d > 0 ? "&#9650;" : "&#9660;"}${Math.abs(d)}</span><span class="cfb-vh"> ${d > 0 ? "up" : "down"} ${Math.abs(d)} point${Math.abs(d) === 1 ? "" : "s"}</span></span>`}</span>`).join("");
+  }
+
+  /** A labeled line of entries ("Title odds", then titleMoves()' run, or a site's own <span
+   * class="cfb-mv"> entries), which scrolls as a ticker when it's too long for its card (see
+   * tickers()). run is HTML; label is text. opts.className: extra classes. "" for an empty run. */
+  function line(label, run, opts) {
+    if (!run) return "";
+    const o = opts || {};
+    return `<div class="cfb-line${o.className ? " " + esc(o.className) : ""}"><span class="cfb-lbl">${esc(label)}</span><div class="cfb-mv-track"><div class="cfb-mv-belt"><span class="cfb-mv-run">${run}</span></div></div></div>`;
+  }
+
+  /** Starts the ticker on every line under root (default: document) too long for its width: the
+   * run twice over, sliding by one copy, paused on hover or focus, still under reduced motion.
+   * Call it after drawing; a line already ticking, or hidden (no width yet), is left for later. */
+  function tickers(rootEl) {
+    const r = rootEl || (typeof document !== "undefined" ? document : null);
+    if (!r || !r.querySelectorAll) return;
+    for (const t of r.querySelectorAll(".cfb-mv-track")) {
+      const belt = t.firstElementChild, run = belt && belt.firstElementChild;
+      if (!run || t.classList.contains("cfb-tick") || !t.clientWidth || run.scrollWidth <= t.clientWidth + 1) continue;
+      const copy = run.cloneNode(true);
+      copy.setAttribute("aria-hidden", "true");
+      belt.appendChild(copy);
+      t.classList.add("cfb-tick");
+      t.style.setProperty("--cfb-dur", `${Math.max(8, run.scrollWidth / 30).toFixed(1)}s`); // about 30px a second
+    }
+  }
+
   // ---------- the card ----------
 
   const attrs = (a) => Object.entries(a || {}).filter(([k]) => /^[a-z][a-z0-9-]*$/i.test(k)).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
@@ -439,11 +504,12 @@
   }
 
   return {
-    version: "0.3.0",
+    version: "0.4.0",
     esc, safeUrl, safeSrc, winPct, clockAt, scoreAt,
     safeColor, colorDistance, luminance, teamColors, shownColor,
     BALL, logo, kickoff, when, teams, threadQuery, links,
     chartPoints, chart, readout, indexAt, attach,
+    settles, titleMoveRows, titleMoves, line, tickers,
     card,
   };
 });

@@ -13,6 +13,7 @@
   --cfb-line: #d9dde5;
   --cfb-chip: #e9ebf0;
   --cfb-good: #11795a;
+  --cfb-bad: #b8322a;
   --cfb-live: #b8322a;
   --cfb-on-live: #ffffff; /* text on --cfb-live */
   --cfb-accent: #1c48c9;
@@ -22,12 +23,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --cfb-surface: #151a22; --cfb-ink: #e7eaf0; --cfb-muted: #97a0b1; --cfb-faint: #808999;
-    --cfb-line: #29303c; --cfb-chip: #1c222c; --cfb-good: #44c99a; --cfb-live: #ff8173; --cfb-on-live: #151a22; --cfb-accent: #85a6ff;
+    --cfb-line: #29303c; --cfb-chip: #1c222c; --cfb-good: #44c99a; --cfb-bad: #ff8173; --cfb-live: #ff8173; --cfb-on-live: #151a22; --cfb-accent: #85a6ff;
   }
 }
 :root[data-theme="dark"] {
   --cfb-surface: #151a22; --cfb-ink: #e7eaf0; --cfb-muted: #97a0b1; --cfb-faint: #808999;
-  --cfb-line: #29303c; --cfb-chip: #1c222c; --cfb-good: #44c99a; --cfb-live: #ff8173; --cfb-on-live: #151a22; --cfb-accent: #85a6ff;
+  --cfb-line: #29303c; --cfb-chip: #1c222c; --cfb-good: #44c99a; --cfb-bad: #ff8173; --cfb-live: #ff8173; --cfb-on-live: #151a22; --cfb-accent: #85a6ff;
 }
 
 /* dark-background logos swap in with the theme */
@@ -103,4 +104,26 @@ span.cfb-logo { display: inline-block; }
 @media (forced-colors: active) {
   .cfb-wp .cfb-l { stroke: CanvasText; }
   .cfb-wp-hl { border-left-color: Highlight; }
+}
+
+/* ---------- lines of what a result did (titleMoves, line, tickers) ---------- */
+.cfb-line { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 0; color: var(--cfb-ink); }
+.cfb-lbl { color: var(--cfb-muted); white-space: nowrap; font-size: 11.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.cfb-mv-track { overflow: hidden; min-width: 0; flex: 1; }
+.cfb-mv-belt { display: inline-flex; white-space: nowrap; }
+.cfb-mv-run { display: inline-flex; gap: 12px; padding-right: 12px; }
+.cfb-mv b { font-weight: 700; letter-spacing: 0.04em; margin-right: 3px; color: var(--cfb-ink); }
+.cfb-mv.cfb-me b { text-decoration: underline; text-decoration-color: var(--cfb-me, var(--cfb-accent)); text-underline-offset: 3px; }
+.cfb-delta { font-weight: 600; }
+.cfb-delta.cfb-up { color: var(--cfb-good); }
+.cfb-delta.cfb-down { color: var(--cfb-bad); }
+.cfb-mv-track.cfb-tick { mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
+.cfb-mv-track.cfb-tick .cfb-mv-belt { animation: cfb-mv-tick var(--cfb-dur, 12s) linear infinite; }
+.cfb-mv-track.cfb-tick:hover .cfb-mv-belt, .cfb-mv-track.cfb-tick:focus-within .cfb-mv-belt { animation-play-state: paused; }
+@keyframes cfb-mv-tick { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  /* still, and scrollable by hand: fade only the end that runs on, so the first entry reads whole */
+  .cfb-mv-track.cfb-tick { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
+  .cfb-mv-track.cfb-tick .cfb-mv-belt { animation: none; }
+  .cfb-mv-track.cfb-tick .cfb-mv-run[aria-hidden] { display: none; }
 }
