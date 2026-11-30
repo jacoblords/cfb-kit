@@ -101,3 +101,9 @@ folder laid out like the sites (`<league>/page-data.json`, `data.json`).
 
 `engine/` is copied from the two sites (see [engine/SOURCES.md](engine/SOURCES.md)).
 Change it there first.
+
+## License
+
+The code is MIT licensed ([LICENSE](LICENSE)). Team and conference names, logos and colors
+belong to their schools and conferences and aren't covered by it, and cfb-kit isn't affiliated
+with the NCAA, ESPN, the CFP or any school or conference. See [NOTICE](NOTICE).

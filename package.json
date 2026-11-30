@@ -12,7 +12,8 @@
     "mcp/",
     "ui/cfb-ui.js",
     "ui/cfb-ui.css",
-    "ui/README.md"
+    "ui/README.md",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=20"
