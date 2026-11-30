@@ -1,6 +1,6 @@
 {
   "name": "cfb-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "College football title odds, tiebreakers, what-ifs and who-to-root-for, as a local MCP server; and the game card and win-probability chart Title Paths and Gameday Stakes share.",
   "license": "MIT",
   "repository": "github:jacoblords/cfb-kit",

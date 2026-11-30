@@ -3,6 +3,19 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.2.1
+
+**Fixed**
+
+- Team colors in the chart show in both themes. Its light shading of a near-black, navy or
+  maroon team (35 of 138 FBS teams: Michigan, Penn State, Notre Dame, Cincinnati, Army...)
+  nearly vanished on a dark page. Each side now carries a light-theme and a dark-theme color
+  (`--cfb-fl`, `--cfb-fd`) and the stylesheet picks one by the page's theme: the team's own
+  color where it shows, else its alternate if that's a color (not white or black, which would
+  read as gray), else its own lightened or darkened. Passed-in `colors` too dark for the dark
+  theme are lightened there.
+- `teamColors(a, b, theme)` takes the theme; `shownColor(team, theme)` is new.
+
 ## 0.2.0
 
 **Added**
