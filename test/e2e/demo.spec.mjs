@@ -62,6 +62,10 @@ for (const theme of ["light", "dark"]) {
     await expect(theme === "dark" ? light : dark).toBeHidden();
     const bg = await page.locator(".cfb-card").first().evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).toBe(theme === "dark" ? "rgb(21, 26, 34)" : "rgb(255, 255, 255)");
+    // the two dark teams' shading: their own colors on a light page, their lighter ones on a dark one
+    const n = await page.evaluate(() => window.CFB_DEMO_GAMES.findIndex((d) => d.title.startsWith("Live, made up: two dark")));
+    const fills = await page.locator(`[data-demo="${n}"] .cfb-f`).evaluateAll((els) => els.map((e) => getComputedStyle(e).fill));
+    expect(fills).toEqual(theme === "dark" ? ["rgb(211, 188, 141)", "rgb(181, 166, 124)"] : ["rgb(0, 0, 0)", "rgb(0, 34, 91)"]);
     const axe = await new AxeBuilder({ page }).include(".cfb-card").analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
     await info.attach(`${theme}.png`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });

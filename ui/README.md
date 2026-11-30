@@ -10,7 +10,8 @@ no build step.
   (logo, rank, record, who has the ball, score or pregame odds), the chart, and ESPN / r/CFB / X
   links. Slots take each site's own content: stars, a verdict, a stakes table, a "Why" panel.
 - **Chart:** ESPN's win probability, away on top and home below, shaded toward the leader in that
-  team's color (taking a team's alternate color when the two are too alike). Scrub it with a
+  team's color, in a shade that shows in the page's theme (taking a team's alternate color when
+  the two are too alike). Scrub it with a
   mouse, a finger or the arrow keys to see the clock, both teams' odds and the score at that
   moment.
 
@@ -93,7 +94,7 @@ built and escaped itself.
 | `logo(side, cls)`, `BALL` | A team logo (light and dark), the possession football |
 | `winPct(p, final)` | "68%", "99.6%", and "100%" only when final |
 | `clockAt(t)`, `scoreAt(sc, t, scTo)`, `readout(data, i)`, `indexAt(data, frac)` | What the chart shows at a moment |
-| `teamColors(a, b)`, `safeColor`, `luminance`, `colorDistance` | Team colors |
+| `teamColors(a, b, theme)`, `shownColor(team, theme)`, `safeColor`, `luminance`, `colorDistance` | Team colors that show in a theme (`"light"` or `"dark"`): a team's own, else its alternate if that's a color, else its own lightened or darkened. The chart carries both themes' colors and the stylesheet picks one |
 | `threadQuery(game)` | The r/CFB search for the game thread |
 | `esc`, `safeUrl`, `safeSrc` | Escaping; links allow http(s) and relative URLs, images also inlined rasters (`data:image/png;base64,…`) |
 

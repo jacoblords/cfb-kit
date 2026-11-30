@@ -239,8 +239,8 @@ test("chart: the home team on top when a layout lists it first; colors passed in
   const labs = [...html.matchAll(/<div class="cfb-wp-lab"><span>([A-Z]+)<i/g)].map((m) => m[1]);
   assert.deepEqual(labs, ["HOU", "BAY"]);
   assert.match(html, /aria-label="ESPN win probability: HOU 70%, BAY 30%"/);
-  assert.match(html, /style="fill:#123456"/);
-  assert.match(html, /style="fill:color-mix\(in srgb, #abcdef 62%, #000\)"/);
+  assert.match(html, /style="--cfb-fl:#123456;--cfb-fd:#[0-9a-f]{6}"/);
+  assert.match(html, /style="--cfb-fl:color-mix\(in srgb, #abcdef 62%, #000\);--cfb-fd:color-mix\(in srgb, #abcdef 62%, #000\)"/);
   const away = UI.chart(g);
   const y = (h) => Number(h.match(/<polyline points="[^ ]+ ([\d.]+),([\d.]+)/)[2]);
   assert.equal(Math.round(y(html) + y(away)), 80, "flipped: the line mirrors about the middle");
@@ -253,4 +253,34 @@ test("ranks: a number to see, 'No. 12' to hear, the label and tooltip a site's",
   const html = UI.teams(final());
   assert.match(html, /<span class="cfb-rk"><span class="cfb-vh">No\. <\/span>24<\/span>Washington/);
   assert.match(UI.teams(final(), { rankLabel: "CFP No.", rankTitle: "CFP ranking, Nov. 24" }), /<span class="cfb-rk" title="CFP ranking, Nov\. 24"><span class="cfb-vh">CFP No\. <\/span>24<\/span>/);
+});
+
+test("shownColor: a color that shows in each theme, the team's own where it can", () => {
+  const L = UI.luminance;
+  const navyGold = { color: "#00274c", alt: "#ffcb05" }, navyWhite = { color: "#061440", alt: "#ffffff" }, black = { color: "#000000" };
+  assert.equal(UI.shownColor(navyGold, "light"), "#00274c", "navy shows on a light page");
+  assert.equal(UI.shownColor(navyGold, "dark"), "#ffcb05", "too dark for a dark page: the alternate");
+  const pale = UI.shownColor(navyWhite, "dark");
+  assert.notEqual(pale, "#ffffff", "a white alternate would only be gray");
+  assert.ok(L(pale) >= 0.12 && UI.colorDistance(pale, "#ffffff") > 60, `the navy, lightened: ${pale}`);
+  assert.ok(L(UI.shownColor(black, "dark")) >= 0.12);
+  assert.equal(UI.shownColor({ color: "#f5f5f5", alt: "#c8102e" }, "light"), "#c8102e", "near white on a light page: the alternate");
+  assert.ok(L(UI.shownColor({ color: "#ffffff" }, "light")) <= 0.65, "or darkened");
+  assert.equal(UI.shownColor({ color: "#be0000", alt: "#000000" }, "dark"), "#be0000", "a color that shows stays");
+});
+
+test("teamColors per theme: every demo team shows in both, and the chart carries both", () => {
+  for (const { title, game } of DEMO) {
+    for (const th of ["light", "dark"]) {
+      const [a, h] = UI.teamColors(game.away, game.home, th);
+      for (const c of [a, h]) assert.ok(th === "dark" ? UI.luminance(c) >= 0.07 : UI.luminance(c) <= 0.65, `${title}, ${th}: ${c}`);
+    }
+  }
+  const g = DEMO.find((d) => d.title.startsWith("Live, made up: two dark")).game;
+  assert.deepEqual(UI.teamColors(g.away, g.home, "light"), ["#000000", "#00225b"]);
+  assert.deepEqual(UI.teamColors(g.away, g.home, "dark"), ["#d3bc8d", "#b5a67c"]);
+  const html = UI.chart(g);
+  assert.match(html, /style="--cfb-fl:#000000;--cfb-fd:#d3bc8d"/);
+  assert.match(html, /style="--cfb-fl:#00225b;--cfb-fd:#b5a67c"/);
+  assert.match(UI.chart(g, { colors: ["#000000", "#00225b"] }), /--cfb-fl:#000000;--cfb-fd:#(?!000000)[0-9a-f]{6}/, "a passed-in black is lightened for the dark theme");
 });

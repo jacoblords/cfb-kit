@@ -118,19 +118,47 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
 
-  /** Two colors that tell the teams apart: each team's own, unless they're too alike, when one
-   * takes its alternate if that's usable: far enough from the other, and neither near white nor
-   * near black, which vanish behind the chart's light shading in one theme or the other. When
-   * neither alternate is usable both keep their own; the chart's halves still say which is which. */
-  function teamColors(a, b) {
-    let ca = safeColor(a && a.color), cb = safeColor(b && b.color);
+  /** A hex color mixed toward another: t = 0 is a, 1 is b. */
+  const mix = (a, b, t) => "#" + rgb(a).map((v, k) => Math.round(v + (rgb(b)[k] - v) * t).toString(16).padStart(2, "0")).join("");
+
+  // The chart shades each team's side lightly (30%), so a color has to stand apart from the page
+  // behind it: not near white on a light page, and not near black, or a navy or maroon nearly as
+  // dark, on a dark one. Each theme gets its own pair.
+  const SHOWS = { light: (c) => luminance(c) <= 0.65, dark: (c) => luminance(c) >= 0.07 };
+  // An alternate is taken only when it's a color, not white or black (most teams' second color),
+  // which would show only as gray.
+  const altShows = (c, th) => SHOWS[th](c) && luminance(c) >= 0.03 && luminance(c) < 0.7;
+
+  /** A team's color for one theme: its own if it shows there, else its alternate if that shows,
+   * else its own lightened (dark theme) or darkened (light theme) until it does. */
+  function shownColor(t, theme) {
+    const shows = SHOWS[theme] || SHOWS.light;
+    const own = safeColor(t && t.color);
+    if (shows(own)) return own;
+    if (t && t.alt && altShows(safeColor(t.alt), theme === "dark" ? "dark" : "light")) return safeColor(t.alt);
+    const toward = theme === "dark" ? "#ffffff" : "#000000";
+    for (let k = 1; k <= 10; k++) { const c = mix(own, toward, k / 10); if (shows(c) && (theme !== "dark" || luminance(c) >= 0.12)) return c; }
+    return theme === "dark" ? "#8a919c" : "#5d6576";
+  }
+
+  /** Two colors that tell the teams apart in one theme ("light", the default, or "dark"): each
+   * team's own as it shows there (shownColor), unless the two are too alike, when one takes its
+   * alternate if that shows and stands apart. When neither does, both keep their own; the
+   * chart's halves still say which is which. */
+  function teamColors(a, b, theme) {
+    const th = theme === "dark" ? "dark" : "light";
+    let ca = shownColor(a, th), cb = shownColor(b, th);
     if (colorDistance(ca, cb) < 90) {
-      const usable = (t, other) => t && t.alt && luminance(safeColor(t.alt)) >= 0.03 && luminance(safeColor(t.alt)) < 0.7 && colorDistance(safeColor(t.alt), other) >= 90;
-      if (usable(a, cb)) ca = safeColor(a.alt);
-      else if (usable(b, ca)) cb = safeColor(b.alt);
+      const alt = (t, mine, other) => (t && t.alt && safeColor(t.alt) !== mine && altShows(safeColor(t.alt), th) && colorDistance(safeColor(t.alt), other) >= 90 ? safeColor(t.alt) : null);
+      const fa = alt(a, ca, cb), fb = fa ? null : alt(b, cb, ca);
+      if (fa) ca = fa; else if (fb) cb = fb;
     }
     return [ca, cb];
   }
+
+  /** A passed-in color for the dark theme: a hex color too dark to show there, lightened as
+   * shownColor() does; anything else (a color-mix() from a light color) as it is. */
+  const darkFill = (c) => (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c) ? shownColor({ color: c }, "dark") : c);
 
   // ---------- small pieces ----------
 
@@ -232,7 +260,7 @@
    * opts.top     "away" (default) or "home": the team drawn on top, to match a layout that lists
    *              the home team first
    * opts.colors  [top, bottom] fill colors, in place of teamColors() (a hex color, or a
-   *              color-mix() of them) */
+   *              color-mix() of them); a hex color too dark for the dark theme is lightened there */
   function chart(g, opts) {
     const o = opts || {};
     const pts = chartPoints(g);
@@ -244,9 +272,11 @@
     const X = (t) => ((t / tMax) * W).toFixed(1), Y = (v) => ((Math.min(Math.max(flip ? 1000 - v : v, 0), 1000) / 1000) * H).toFixed(1);
     const line = pts.map(([t, v]) => `${X(t)},${Y(v)}`).join(" ");
     const area = `0,${mid} ${line} ${X(last[0])},${mid}`;
-    const fill = (c) => (/^(#[0-9a-f]{3,8}|color-mix\(in srgb,[#0-9a-z%., ]+\))$/i.test(String(c || "")) ? c : null);
-    const auto = teamColors(A, B);
-    const [ca, ch] = [fill(o.colors && o.colors[0]) || auto[0], fill(o.colors && o.colors[1]) || auto[1]];
+    const fill = (c) => (/^(#[0-9a-f]{3}([0-9a-f]{3})?|color-mix\(in srgb,[#0-9a-z%., ]+\))$/i.test(String(c || "")) ? c : null);
+    // each side's fill in the light and the dark theme; the stylesheet picks by the page's theme
+    const given = [fill(o.colors && o.colors[0]), fill(o.colors && o.colors[1])];
+    const lightPair = teamColors(A, B, "light"), darkPair = teamColors(A, B, "dark");
+    const [ca, ch] = [0, 1].map((k) => `--cfb-fl:${given[k] || lightPair[k]};--cfb-fd:${given[k] ? darkFill(given[k]) : darkPair[k]}`);
     const id = "cfbwp" + String(g.id).replace(/[^0-9A-Za-z]/g, "") + "_" + ++charts;
     const quarters = [900, 1800, 2700].map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="cfb-q"/>`).join("");
     const qLabels = ["1st", "2nd", "3rd", "4th"].map((q, n) => `<span style="left:${(((n * 900 + 450) / tMax) * 100).toFixed(1)}%">${q}</span>`).join("")
@@ -262,7 +292,7 @@
     const lab = (s, p) => `<div class="cfb-wp-lab"><span>${esc(s.abbr || s.name)}<i class="cfb-wp-s"></i></span><b data-now="${winPct(p, final)}">${winPct(p, final)}</b></div>`;
     const pA = flip ? now : 1 - now; // the top team's odds
     const label = `${o.label || "ESPN win probability"}: ${A.abbr || A.name} ${winPct(pA, final)}, ${B.abbr || B.name} ${winPct(1 - pA, final)}`;
-    return `<figure class="cfb-wp" aria-label="${esc(label)}">${lab(A, pA)}<div class="cfb-wp-plot" tabindex="0" role="slider" aria-label="${esc(label)}. Use the arrow keys to move through the game." aria-valuemin="0" aria-valuemax="${pts.length - 1}" aria-valuenow="${pts.length - 1}" aria-valuetext="${esc(label)}" data-cfb-wp="${esc(JSON.stringify(data))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>${quarters}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="cfb-m"/><polygon points="${area}" style="fill:${ca}" clip-path="url(#${id}a)" class="cfb-f"/><polygon points="${area}" style="fill:${ch}" clip-path="url(#${id}h)" class="cfb-f"/><polyline points="${line}" class="cfb-l"/></svg><div class="cfb-wp-hl" hidden><span class="cfb-wp-t"></span></div></div><div class="cfb-wp-q" aria-hidden="true">${qLabels}</div>${lab(B, 1 - pA)}</figure>`;
+    return `<figure class="cfb-wp" aria-label="${esc(label)}">${lab(A, pA)}<div class="cfb-wp-plot" tabindex="0" role="slider" aria-label="${esc(label)}. Use the arrow keys to move through the game." aria-valuemin="0" aria-valuemax="${pts.length - 1}" aria-valuenow="${pts.length - 1}" aria-valuetext="${esc(label)}" data-cfb-wp="${esc(JSON.stringify(data))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="${id}h"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs>${quarters}<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="cfb-m"/><polygon points="${area}" style="${ca}" clip-path="url(#${id}a)" class="cfb-f"/><polygon points="${area}" style="${ch}" clip-path="url(#${id}h)" class="cfb-f"/><polyline points="${line}" class="cfb-l"/></svg><div class="cfb-wp-hl" hidden><span class="cfb-wp-t"></span></div></div><div class="cfb-wp-q" aria-hidden="true">${qLabels}</div>${lab(B, 1 - pA)}</figure>`;
   }
 
   /** What a chart shows at point i: the moment, the clock ("Final" at the end of a final game),
@@ -409,9 +439,9 @@
   }
 
   return {
-    version: "0.2.0",
+    version: "0.2.1",
     esc, safeUrl, safeSrc, winPct, clockAt, scoreAt,
-    safeColor, colorDistance, luminance, teamColors,
+    safeColor, colorDistance, luminance, teamColors, shownColor,
     BALL, logo, kickoff, when, teams, threadQuery, links,
     chartPoints, chart, readout, indexAt, attach,
     card,
