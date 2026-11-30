@@ -3,6 +3,18 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.3.0
+
+**Added**
+
+- `py/cfb_logos.py`: team and conference logos served from a site's own domain. A build asks
+  ESPN for each logo once (resized to the site's size), names each file by its content
+  (`logos/<hash>.png`), and carries them between deploys in a bundle published beside them
+  (`logos/all.json`), so ESPN is asked once per logo and visitors never contact ESPN. Nothing is
+  committed to git. ESPN's 404 is remembered as "no logo"; any other failure is retried on the
+  next build. Standard library only; each site passes its own HTTP getter. Gameday Stakes uses it
+  first, and Title Paths will follow.
+
 ## 0.2.1
 
 **Fixed**
