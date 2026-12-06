@@ -11,6 +11,7 @@ import { z } from "zod";
 import { readFileSync } from "node:fs";
 import * as D from "./derived.mjs";
 import * as E from "./espn.mjs";
+import { homerCase } from "./homer.mjs";
 import { stakes, findTeam } from "./data.mjs";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -59,6 +60,8 @@ tool("playoff_field", "The projected 12-team playoff field on conference title w
 tool("top_games", "The week's games ranked by what they can change for the season (title races and playoff lines) times drama, for no team in particular. Filter by top25 or a conference.", { week, filter: z.string().optional().describe('"all", "top25" or a conference'), limit: z.number().int().min(1).max(100).optional() }, D.topGames);
 
 tool("team", "Who a team is: record, conference, ranking, FPI, Strength of Record, colors and logo, and a short description.", { team }, D.team);
+
+tool("homer_case", "Every argument a homer could make that one team beats another, from this season's real results only: transitive win chains (we beat A, who beat B, who beat you), picked as the shortest, the one through the worst team, and the one with the biggest total margin; common opponents where we did better; cherry-picked splits (last 3, on the road, vs ranked, one-score games...) where we lead; whichever rankings and models (CFP, AP, peak and preseason AP, FPI, SOR) favor us; the losses explained away; head to head; and the other fan's rebuttal chain. Each section counts what it left out. Every result is real; the selection is one-sided on purpose, so present it as a homer's case, not a prediction.", { team, opponent: team.describe("The team being argued against") }, homerCase);
 
 // ---------- espn ----------
 if (espnOn) {
