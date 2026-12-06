@@ -3,6 +3,15 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.6.0
+
+**Added**
+
+- `ui/homer.js` (`window.CfbHomer`, or `require()`): `homer_case` for the browser. `homerCase(data,
+  teamId, opponentId)` takes a season in Gameday Stakes' `data.json` shape and returns the same
+  case the MCP tool does, synchronously, with no fetches and no dependencies. The MCP tool is now
+  this file fed the published `data.json`, so the two can't drift.
+
 ## 0.5.0
 
 **Added**

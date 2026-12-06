@@ -165,3 +165,19 @@ canceled game, a kickoff TBA, a very long name). Add an edge case there, and it'
   `version` in both `package.json` and `cfb-ui.js` (a test checks they match).
 - Look at the demo in both themes and at phone width before opening a PR. CI runs every test,
   but a screenshot is how you'll notice something is ugly.
+
+## The homer's case
+
+`homer.js` is `homer_case` for a page: every argument a fan could make that their team beats
+another, from the season's real results (win chains, common opponents, splits, rankings, losses
+explained away, head to head, and the other side's rebuttal).
+
+```html
+<script src="vendor/cfb-kit/ui/homer.js"></script>
+<script>
+  const h = CfbHomer.homerCase(data, "254", "61"); // data.json, Utah's id, Georgia's
+  h.transitive.best[0].claim; // "Utah beat …, who beat …, who beat Georgia 31-24."
+</script>
+```
+
+It returns data, not HTML, so each site words and lays it out its own way.
