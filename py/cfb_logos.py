@@ -20,7 +20,7 @@ Logos belong to their schools and conferences: see NOTICE.
 """
 import base64, hashlib, json, os, urllib.error
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 BUNDLE = "logos/all.json"
 
 
