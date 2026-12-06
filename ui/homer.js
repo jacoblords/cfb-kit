@@ -112,7 +112,8 @@
 
   function describe(path, teams) {
     const links = path.map((e) => ({
-      winner: name(teams, e.from), loser: name(teams, e.to), score: e.score, week: e.week, at: e.at,
+      winner: name(teams, e.from), loser: name(teams, e.to), winnerId: e.from, loserId: e.to,
+      score: e.score, week: e.week, at: e.at,
       loserRecord: rec(teams.get(e.to)), ...(fcs(teams.get(e.to)) ? { fcs: true } : {}),
     }));
     const said = links.map((l, i) => (i === 0 ? `${l.winner} beat ${l.loser} ${l.score}` : `who beat ${l.loser} ${l.score}`));
@@ -134,7 +135,7 @@
       const us = ma.reduce((s, x) => s + x, 0), them = pb.get(opp).reduce((s, x) => s + x, 0);
       const fmt = (m) => (m > 0 ? `beat them by ${m}` : m < 0 ? `lost to them by ${-m}` : "tied them");
       const o = name(teams, opp);
-      rows.push({ opponent: o, us, them, gap: us - them, claim: `${o}: ${name(teams, a)} ${fmt(us)}, ${name(teams, b)} ${fmt(them)}.` });
+      rows.push({ opponent: o, opponentId: opp, us, them, gap: us - them, claim: `${o}: ${name(teams, a)} ${fmt(us)}, ${name(teams, b)} ${fmt(them)}.` });
     }
     rows.sort((x, y) => y.gap - x.gap);
     return { quoted: rows.filter((r) => r.gap > 0), leftOut: rows.filter((r) => r.gap <= 0).length };

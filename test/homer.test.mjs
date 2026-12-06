@@ -15,6 +15,13 @@ test("homer.js: the case from data.json alone, by team id", () => {
   assert.ok(h.basis.includes("Each result is real"));
   for (const k of ["transitive", "commonOpponents", "splits", "models", "excuses", "rebuttal"]) assert.ok(k in h, k);
   if (!h.transitive.none) for (const c of h.transitive.best) assert.ok(c.claim.startsWith("Utah beat "), c.claim);
+  // Ids alongside the names, so a page can draw logos: a chain runs from the team to the opponent.
+  assert.ok(h.transitive.best.length);
+  for (const c of h.transitive.best) {
+    assert.equal(c.chain[0].winnerId, id("Utah"));
+    assert.equal(c.chain.at(-1).loserId, id("Georgia"));
+  }
+  for (const r of h.commonOpponents.quoted) assert.ok(st.teams.some((t) => t.id === r.opponentId), r.opponent);
 });
 
 test("homer.js: unknown or identical teams are an error", () => {
