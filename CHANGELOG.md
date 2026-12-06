@@ -3,6 +3,25 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.5.0
+
+**Added**
+
+- `homer_case(team, opponent)`: every argument a homer could make that their team beats another,
+  from this season's real results only. Each result is real; the selection is one-sided on
+  purpose, and each section counts what it left out.
+  - Transitive wins ("Utah beat BYU, who beat Notre Dame, who beat Miami"): every chain of wins
+    up to the shortest length (plus one link when that's 4 or fewer, up to 12), quoted as the
+    shortest, the one through the worst team, the biggest total margin, and FBS-only.
+  - Common opponents where we did better, splits where we lead (last 3 and 5 games, home, road,
+    neutral, conference, vs ranked at the time, vs winning records, one-score games, November,
+    first half), whichever rankings favor us (CFP, AP, peak and preseason AP, climb, FPI, SOR),
+    and the losses explained away ("throw out the UCF game").
+  - Head to head, and the other fan's rebuttal chain.
+
+  It reads Gameday Stakes' `data.json` (every game with an FBS team, and the weekly polls), so it
+  makes no ESPN calls and works with `--no-espn`.
+
 ## 0.4.0
 
 **Added**

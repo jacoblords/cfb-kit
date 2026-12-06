@@ -10,6 +10,7 @@ packaged as a local [MCP](https://modelcontextprotocol.io) server, so you can as
 - "I'm a Utah fan. Who should I root for this weekend, and why?"
 - "Which games this week matter most for the playoff?"
 - "Chart the Utah game's win probability with the score at each swing."
+- "Make the homer's case for Utah over Georgia."
 
 No account, no API key. It runs on your machine.
 
@@ -48,6 +49,7 @@ claude mcp add cfb -- npx -y github:jacoblords/cfb-kit
 | `playoff_field` | The projected 12-team field, everyone's odds in and of a bye, and what each title game swings |
 | `top_games` | The week's games ranked by stakes times drama |
 | `team` | Record, ranking, FPI, Strength of Record, colors and logo |
+| `homer_case` | Every argument a homer could make that their team beats another: transitive win chains, common opponents, cherry-picked splits, whichever rankings favor them, and their losses explained away, all from real results, with the other fan's rebuttal |
 
 **Scores and stats from ESPN** (on by default):
 

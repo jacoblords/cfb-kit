@@ -24,7 +24,7 @@ const call = async (c, name, args) => {
 test("lists derived and ESPN tools; --no-espn drops ESPN's", async () => {
   const c = await connect();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["game_summary", "odds_moves", "playoff_field", "rankings", "root_for", "scoreboard", "team", "team_schedule", "tiebreak", "title_odds", "top_games", "what_if"]);
+  assert.deepEqual(names, ["game_summary", "homer_case", "odds_moves", "playoff_field", "rankings", "root_for", "scoreboard", "team", "team_schedule", "tiebreak", "title_odds", "top_games", "what_if"]);
   await c.close();
   const off = await connect(["--no-espn"]);
   const offNames = (await off.listTools()).tools.map((t) => t.name);
@@ -75,5 +75,46 @@ test("root for, odds moves, playoff field, top games", async () => {
   assert.ok(f.yourTeam && f.yourTeam.inOdds > 0);
   const top = (await call(c, "top_games", { week: 13, filter: "big12", limit: 3 })).body;
   assert.equal(top.games.length, 3);
+  await c.close();
+});
+
+test("homer case: real chains both ways, common opponents, head to head", async () => {
+  const c = await connect(["--no-espn"]);
+  const h = (await call(c, "homer_case", { team: "Utah", opponent: "Georgia" })).body;
+  assert.equal(h.transitive.shortestLinks, 5);
+  const first = h.transitive.best[0];
+  assert.equal(first.kind, "shortest");
+  assert.equal(first.chain[0].winner, "Utah");
+  assert.equal(first.chain.at(-1).loser, "Georgia");
+  // A chain: each loser is the next link's winner.
+  first.chain.slice(1).forEach((l, i) => assert.equal(l.winner, first.chain[i].loser));
+  assert.match(h.rebuttal.note, /can't build a chain/);
+
+  // A long way round still counts, and the rebuttal comes back short.
+  const k = (await call(c, "homer_case", { team: "Kent State", opponent: "Georgia" })).body;
+  assert.equal(k.transitive.shortestLinks, 10);
+  assert.equal(k.rebuttal.shortestLinks, 2);
+
+  // Rivals: the one-link chain is the game itself; only flattering common opponents are quoted.
+  const u = (await call(c, "homer_case", { team: "Utah", opponent: "BYU" })).body;
+  assert.deepEqual(u.headToHead, ["Utah won by 8"]);
+  assert.equal(u.transitive.shortestLinks, 1);
+  assert.ok(u.commonOpponents.quoted.length && u.commonOpponents.quoted.every((r) => r.gap > 0));
+  assert.ok(u.commonOpponents.leftOut > 0);
+  const b = (await call(c, "homer_case", { team: "BYU", opponent: "Utah" })).body;
+  assert.ok(b.transitive.none);
+
+  // Splits, models and excuses: only what flatters, with what was left out counted.
+  const g = (await call(c, "homer_case", { team: "Georgia", opponent: "Utah" })).body;
+  assert.ok(g.splits.quoted.length > 0 && g.splits.quoted.length <= 6);
+  assert.ok(g.splits.quoted.every((s) => s.strength > 0 && s.games.every((n) => n >= 2)));
+  assert.equal(new Set(g.splits.quoted.map((s) => s.split)).size, g.splits.quoted.length, "one stat per split");
+  assert.ok(g.splits.compared > g.splits.quoted.length && g.splits.leftOut > 0);
+  assert.ok(g.models.quoted.some((m) => m.model === "ESPN FPI"));
+  assert.ok(!h.models.quoted.some((m) => m.model === "ESPN FPI"), "Utah's FPI trails, so Utah's homer skips it");
+  assert.match(g.excuses[0], /^Throw out the Auburn game/);
+  assert.match(g.excuses.join(" "), /combined 3 points/);
+
+  assert.ok((await call(c, "homer_case", { team: "Utah", opponent: "Utes" })).error);
   await c.close();
 });
