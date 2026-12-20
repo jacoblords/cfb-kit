@@ -96,13 +96,31 @@ export async function scoreboard({ week, conference, season, postseason }) {
 }
 
 // Game time in seconds from kickoff: 15-minute quarters, two minutes per overtime period
-// (Title Paths' and Gameday Stakes' convention, so charts line up across all three).
+// (Title Paths' and Gameday Stakes' convention, so charts line up across all three). Overtime
+// has no clock, so an overtime play goes at its period's start; playTimes spreads them.
 function seconds(play) {
   const period = (play.period && play.period.number) || 1;
-  if (period > 4) return 3600 + (period - 4) * 120;
+  if (period > 4) return 3600 + (period - 5) * 120;
   const [m, s] = ((play.clock && play.clock.displayValue) || "15:00").split(":").map(Number);
   const left = Number.isFinite(m) ? m * 60 + (s || 0) : 900;
   return (period - 1) * 900 + Math.max(0, 900 - left);
+}
+
+// Game time by play id, for plays in game order: seconds(), except that each overtime period's
+// plays are spaced evenly across its two minutes in the order they came, rather than stacked on
+// one instant (which drew each overtime as a vertical line). Same as Gameday Stakes' fetch.py.
+export function playTimes(plays) {
+  const out = new Map(), ot = new Map();
+  for (const p of plays) {
+    out.set(p.id, seconds(p));
+    const period = (p.period && p.period.number) || 1;
+    if (period > 4) ot.set(period, [...(ot.get(period) || []), p]);
+  }
+  for (const [period, ps] of ot) {
+    const start = 3600 + (period - 5) * 120;
+    ps.forEach((p, k) => out.set(p.id, start + Math.round(((k + 1) * 120) / (ps.length + 1))));
+  }
+  return out;
 }
 
 export async function gameSummary({ id, chartPoints = 60 }) {
@@ -112,17 +130,18 @@ export async function gameSummary({ id, chartPoints = 60 }) {
   const plays = new Map();
   const drives = d.drives || {};
   for (const dr of [...(drives.previous || []), ...(drives.current ? [drives.current] : [])]) for (const p of dr.plays || []) plays.set(p.id, p);
+  const times = playTimes([...plays.values()]);
   let wp = [];
   for (const w of d.winprobability || []) {
     const p = plays.get(w.playId);
-    if (p && w.homeWinPercentage != null) wp.push([seconds(p), Math.round(w.homeWinPercentage * 1000) / 10]);
+    if (p && w.homeWinPercentage != null) wp.push([times.get(p.id), Math.round(w.homeWinPercentage * 1000) / 10]);
   }
   wp = wp.filter((x, i) => i === 0 || x[0] >= wp[i - 1][0]); // drop plays filed out of order
   if (wp.length > chartPoints) wp = Array.from({ length: chartPoints }, (_, k) => wp[Math.round((k * (wp.length - 1)) / (chartPoints - 1))]);
   const score = [[0, 0, 0]];
   for (const p of d.scoringPlays || []) {
     const a = Number(p.awayScore), h = Number(p.homeScore);
-    if (Number.isFinite(a) && Number.isFinite(h) && (a !== score.at(-1)[1] || h !== score.at(-1)[2])) score.push([Math.max(seconds(p), score.at(-1)[0]), a, h]);
+    if (Number.isFinite(a) && Number.isFinite(h) && (a !== score.at(-1)[1] || h !== score.at(-1)[2])) score.push([Math.max(times.get(p.id) ?? seconds(p), score.at(-1)[0]), a, h]);
   }
   const pred = d.predictor && d.predictor.homeTeam ? Number(d.predictor.homeTeam.gameProjection) : null;
   return {
