@@ -73,8 +73,12 @@ definitions, with every field, are the JSDoc typedefs at the top of `cfb-ui.js`.
 ```
 
 Game time is 15-minute quarters, and two minutes per overtime period after regulation, so the
-chart can place overtime. `fetch.py`, `fetch_data.py` and `mcp/espn.mjs` all compute it the same
-way.
+chart can place overtime: 1OT is 3600–3720, 2OT 3720–3840, and so on for as many as there were.
+Overtime has no clock, so each period's plays are spaced evenly across its two minutes in the
+order they came. `fetch.py`, `fetch_data.py` and `mcp/espn.mjs` should all compute it the same
+way. The chart draws a line at the end of regulation and between overtimes, labels the overtime
+span with how many there were ("OT", "2OT", "4OT"), and reads each moment by its period. Points
+from before 0.7.0, which stacked each period's plays at its end, are spread out the same way.
 
 **`scTo`:** a live feed can extend the chart past the last score track the page has. If the score
 has changed since, the moments past `scTo` show no score rather than a stale one. If the score

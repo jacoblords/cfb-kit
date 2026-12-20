@@ -28,13 +28,18 @@ test("winPct: whole percents, a decimal near the ends, 100/0 only when final", (
   assert.equal(UI.winPct(NaN), "");
 });
 
-test("clockAt: quarter and time left; OT past regulation", () => {
+test("clockAt: quarter and time left; OT, 2OT, ... past regulation", () => {
   assert.equal(UI.clockAt(0), "1st 15:00");
   assert.equal(UI.clockAt(899), "1st 0:01");
   assert.equal(UI.clockAt(900), "2nd 15:00");
   assert.equal(UI.clockAt(1629), "2nd 2:51");
   assert.equal(UI.clockAt(3599), "4th 0:01");
   assert.equal(UI.clockAt(3600), "OT");
+  assert.equal(UI.clockAt(3660), "OT");
+  assert.equal(UI.clockAt(3720), "OT", "a period's last second is still that period");
+  assert.equal(UI.clockAt(3721), "2OT");
+  assert.equal(UI.clockAt(3840), "2OT");
+  assert.equal(UI.clockAt(4200), "5OT");
 });
 
 test("scoreAt: the last change at or before the moment, none past what the track covers", () => {
@@ -75,14 +80,54 @@ test("chart: nothing to draw, OT axis, unique ids, and its data", () => {
   const two = [UI.chart(live()), UI.chart(live())];
   const ids = two.map((h) => h.match(/clipPath id="([^"]+)a"/)[1]);
   assert.notEqual(ids[0], ids[1], "a game drawn twice gets two sets of clip paths");
-  assert.match(UI.chart(ot()), />OT</);
-  assert.doesNotMatch(UI.chart(live()), />OT</);
+  assert.match(UI.chart(ot()), />2OT</, "the demo game went to two overtimes");
+  assert.doesNotMatch(UI.chart(live()), />\d?OT</);
   const html = UI.chart(final());
   assert.match(html, /aria-label="ESPN win probability: WASH 100%, ORE 0%"/);
   const data = JSON.parse(html.match(/data-cfb-wp="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
   assert.equal(data.final, true);
   assert.equal(data.away, "WASH");
   assert.ok(data.pts.length > 100);
+});
+
+const otGame = (pts) => ({ ...final(), wp: { pts, sc: [[0, 0, 0]], final: true } });
+const labels = (html) => [...html.matchAll(/<span style="left:[^"]+">([^<]+)<\/span>/g)].map((m) => m[1]);
+const lines = (html) => [...html.matchAll(/<line x1="([\d.]+)"[^>]*class="cfb-q"/g)].map((m) => Number(m[1]));
+
+test("chart: a line at the end of regulation and between overtimes, one label saying how many", () => {
+  const html = UI.chart(otGame([[0, 500], [3500, 500], [3630, 400], [3690, 600], [3750, 300], [3810, 200]]));
+  assert.deepEqual(labels(html), ["1st", "2nd", "3rd", "4th", "2OT"]);
+  const data = JSON.parse(html.match(/data-cfb-wp="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+  assert.equal(data.tMax, 3840, "the axis runs to the end of the last overtime");
+  assert.deepEqual(lines(html), [900, 1800, 2700, 3600, 3720].map((t) => Number(((t / 3840) * 300).toFixed(1))));
+  assert.deepEqual(labels(UI.chart(live())), ["1st", "2nd", "3rd", "4th"], "no overtime, no OT line or label");
+  assert.deepEqual(labels(UI.chart(otGame([[0, 500], [3500, 500], [3650, 400]]))).slice(4), ["OT"]);
+});
+
+test("chart: three overtimes and more each get a slot, a line and a readout", () => {
+  // the old timing: each period's points stacked at its end, 1OT at 3720 through 4OT at 4080
+  const pts = [[0, 500], [3600, 500], [3720, 400], [3720, 600], [3840, 300], [3840, 700], [3960, 450], [3960, 550], [4080, 200], [4080, 100]];
+  const g = otGame(pts); g.state = "in"; g.winner = null; g.wp.final = false;
+  const html = UI.chart(g);
+  const data = JSON.parse(html.match(/data-cfb-wp="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+  assert.equal(data.tMax, 4080);
+  assert.deepEqual(data.pts.map((p) => p[0]), [0, 3600, 3660, 3720, 3780, 3840, 3900, 3960, 4020, 4080]);
+  assert.deepEqual(labels(html).slice(4), ["4OT"]);
+  assert.deepEqual(lines(html), [900, 1800, 2700, 3600, 3720, 3840, 3960].map((t) => Number(((t / 4080) * 300).toFixed(1))));
+  assert.deepEqual(data.pts.slice(2).map((_, i) => UI.readout(data, i + 2).clock), ["OT", "OT", "2OT", "2OT", "3OT", "3OT", "4OT", "4OT"]);
+  // a nine-overtime game, the record, timed the new way
+  const nine = UI.chart(otGame([[0, 500], [3500, 500], ...Array.from({ length: 9 }, (_, n) => [3600 + n * 120 + 60, 500])]));
+  assert.deepEqual(labels(nine).slice(4), ["9OT"]);
+  assert.equal(lines(nine).length, 3 + 9, "the quarter lines, regulation's end, and one between each overtime");
+});
+
+test("chart: overtime points stacked at the end of their period are spread across it", () => {
+  const html = UI.chart(otGame([[0, 500], [3600, 500], [3720, 400], [3720, 450], [3720, 380], [3840, 600], [3840, 900]]));
+  const data = JSON.parse(html.match(/data-cfb-wp="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+  assert.deepEqual(data.pts.map((p) => p[0]), [0, 3600, 3640, 3680, 3720, 3780, 3840, 3840],
+    "1OT's three points across 3600-3720, 2OT's two across 3720-3840; the winner's point last");
+  const spread = [[0, 500], [3630, 400], [3690, 600], [3750, 300]];
+  assert.deepEqual(UI.chartPoints({ ...otGame(spread), state: "in" }), spread, "points already spread are kept");
 });
 
 test("readout: the clock, both odds, the score; Final at the end of a final game", () => {

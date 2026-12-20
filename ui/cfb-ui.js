@@ -89,9 +89,22 @@
     return (p * 100).toFixed(p < 0.01 || p > 0.99 ? 1 : 0) + "%";
   }
 
-  /** "1st 7:35" for a moment in seconds from kickoff; "OT" past regulation. */
+  // College overtime has no clock: past regulation (3600s), each period gets OT_SECONDS of
+  // chart time, and a moment in it reads as its period ("OT", "2OT", ...).
+  const OT_SECONDS = 120;
+
+  /** The overtime period a moment falls in: 0 in regulation, 1 for "OT", 2 for "2OT", ... A
+   * period's slot ends at, and includes, its last second, so a point filed at the end of its
+   * period (the way the sites timed overtime plays before 0.7.0) stays in that period. */
+  function otPeriod(t) {
+    return t <= 3600 ? 0 : Math.ceil((t - 3600) / OT_SECONDS);
+  }
+
+  const otName = (n) => (n === 1 ? "OT" : `${n}OT`);
+
+  /** "1st 7:35" for a moment in seconds from kickoff; "OT", "2OT", ... past regulation. */
   function clockAt(t) {
-    if (t >= 3600) return "OT";
+    if (t >= 3600) return otName(Math.max(1, otPeriod(t)));
     const q = Math.floor(t / 900), left = 900 - (t % 900);
     return `${["1st", "2nd", "3rd", "4th"][q]} ${Math.floor(left / 60)}:${String(Math.round(left % 60)).padStart(2, "0")}`;
   }
@@ -243,18 +256,37 @@
 
   let charts = 0; // ids for each chart's clip paths: a game's chart can be on the page twice
 
+  /** Points stacked on one instant at the end of an overtime period, the way the sites timed
+   * overtime plays before 0.7.0, spaced evenly across that period in order instead: stacked,
+   * each overtime drew as a vertical line. Points already spread through a period are kept. */
+  function spreadOvertime(pts) {
+    const out = pts.map((p) => p.slice());
+    for (let i = 0; i < out.length;) {
+      let j = i;
+      while (j + 1 < out.length && out[j + 1][0] === out[i][0]) j++;
+      const t = out[i][0], n = otPeriod(t);
+      if (n > 0 && j > i && t === 3600 + n * OT_SECONDS) {
+        const start = t - OT_SECONDS, k = j - i + 1;
+        for (let m = 0; m < k; m++) out[i + m][0] = start + Math.round(((m + 1) * OT_SECONDS) / k);
+      }
+      i = j + 1;
+    }
+    return out;
+  }
+
   /** The points a chart draws: in game order, and for a final game ending at its winner (ESPN's
    * last play-by-play point can stop short of the result). */
   function chartPoints(g) {
     let pts = ((g.wp && g.wp.pts) || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
-    pts = pts.filter((p, i) => i === 0 || p[0] >= pts[i - 1][0]);
+    pts = spreadOvertime(pts.filter((p, i) => i === 0 || p[0] >= pts[i - 1][0]));
     const end = g.state === "post" && g.winner ? (g.winner === "home" ? 1000 : 0) : null;
     if (end != null && pts.length && pts[pts.length - 1][1] !== end) pts = [...pts, [pts[pts.length - 1][0], end]];
     return pts;
   }
 
   /** ESPN's in-game win probability: away on top, home below, shaded toward whoever leads in that
-   * team's color, with quarter lines. Scrub it (pointer, finger, or arrow keys once focused) for
+   * team's color, with quarter lines, a line at the end of regulation and one between overtime
+   * periods. Scrub it (pointer, finger, or arrow keys once focused) for
    * the clock, both teams' odds and the score at that moment. Empty when there's nothing to draw.
    * opts.label   the accessible name's lead ("ESPN win probability")
    * opts.top     "away" (default) or "home": the team drawn on top, to match a layout that lists
@@ -265,7 +297,9 @@
     const o = opts || {};
     const pts = chartPoints(g);
     if (pts.length < 2 || g.canceled) return "";
-    const W = 300, H = 80, mid = H / 2, last = pts[pts.length - 1], tMax = Math.max(3600, last[0]);
+    const W = 300, H = 80, mid = H / 2, last = pts[pts.length - 1];
+    // an overtime game's axis runs to the end of its last period's slot
+    const ots = otPeriod(last[0]), tMax = 3600 + ots * OT_SECONDS;
     const flip = o.top === "home";
     const [A, B] = flip ? [g.home, g.away] : [g.away, g.home]; // top, bottom
     // y grows down, and the top team's side is up: plot the bottom team's odds
@@ -278,9 +312,13 @@
     const lightPair = teamColors(A, B, "light"), darkPair = teamColors(A, B, "dark");
     const [ca, ch] = [0, 1].map((k) => `--cfb-fl:${given[k] || lightPair[k]};--cfb-fd:${given[k] ? darkFill(given[k]) : darkPair[k]}`);
     const id = "cfbwp" + String(g.id).replace(/[^0-9A-Za-z]/g, "") + "_" + ++charts;
-    const quarters = [900, 1800, 2700].map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="cfb-q"/>`).join("");
-    const qLabels = ["1st", "2nd", "3rd", "4th"].map((q, n) => `<span style="left:${(((n * 900 + 450) / tMax) * 100).toFixed(1)}%">${q}</span>`).join("")
-      + (tMax > 3600 ? `<span style="left:${(((3600 + tMax) / 2 / tMax) * 100).toFixed(1)}%">OT</span>` : "");
+    const ends = [900, 1800, 2700, ...Array.from({ length: ots }, (_, n) => 3600 + n * OT_SECONDS)];
+    const quarters = ends.map((t) => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="cfb-q"/>`).join("");
+    const at = (t, s) => `<span style="left:${((t / tMax) * 100).toFixed(1)}%">${s}</span>`;
+    // an overtime is a few percent of the width, too narrow for a label each: one label across
+    // them says how many there were, and the lines between them and the readout tell them apart
+    const otLabels = ots ? at((3600 + tMax) / 2, otName(ots)) : "";
+    const qLabels = ["1st", "2nd", "3rd", "4th"].map((q, n) => at(n * 900 + 450, q)).join("") + otLabels;
     const final = g.state === "post" || !!(g.wp && g.wp.final);
     const now = last[1] / 1000;
     // The track covers the whole chart unless a live feed has drawn past it and the score has
@@ -504,8 +542,8 @@
   }
 
   return {
-    version: "0.6.0",
-    esc, safeUrl, safeSrc, winPct, clockAt, scoreAt,
+    version: "0.7.0",
+    esc, safeUrl, safeSrc, winPct, clockAt, otPeriod, scoreAt,
     safeColor, colorDistance, luminance, teamColors, shownColor,
     BALL, logo, kickoff, when, teams, threadQuery, links,
     chartPoints, chart, readout, indexAt, attach,

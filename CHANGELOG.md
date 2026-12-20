@@ -3,6 +3,20 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.7.0
+
+**Changed**
+
+- The win-probability chart handles any number of overtimes: a line at the end of regulation and
+  one between each overtime period; the axis runs to the end of the last period's two-minute slot
+  and its label says how many there were ("OT", "2OT", "4OT"); the scrub readout names the period
+  (`clockAt(3780)` is "2OT", not "OT"). New `otPeriod(t)` gives a moment's overtime period.
+- Overtime points stacked on one instant at the end of their period (how the sites and
+  `game_summary` timed overtime plays until now) are spread across the period in order, so each
+  overtime no longer draws as a vertical line.
+- `game_summary` spaces each overtime period's plays across its two minutes in order, the way
+  Gameday Stakes' `fetch.py` now does. Title Paths' `fetch_data.py` should follow.
+
 ## 0.6.0
 
 **Added**
