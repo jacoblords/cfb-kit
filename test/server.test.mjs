@@ -78,6 +78,23 @@ test("root for, odds moves, playoff field, top games", async () => {
   await c.close();
 });
 
+test("odds moves: a final says what it meant, with each team's rank going in and record after", async () => {
+  const c = await connect(["--no-espn"]);
+  // Week 1, read in week 13: Alabama was No. 13 going in and 1-0 after, not today's rank and record.
+  const a = (await call(c, "odds_moves", { game: "401856634" })).body;
+  assert.deepEqual(a.home, { team: "ALA", rank: 13, record: "1-0" });
+  assert.deepEqual(a.away, { team: "ECU", record: "0-1" });
+  assert.deepEqual(a.inHindsight, [{ kind: "poll", what: "Alabama rose from No. 13 to No. 12 in the AP poll, inside the top 12" }]);
+  const kinds = async (id) => (await call(c, "odds_moves", { game: id })).body.inHindsight.map((h) => h.kind);
+  assert.ok((await kinds("401858423")).includes("upset")); // UMass at Rutgers
+  assert.ok((await kinds("401856811")).includes("record")); // Houston's first loss
+  assert.ok((await kinds("401858526")).includes("title")); // Title Paths' recorded Big Ten odds
+  // A game still to come says nothing in hindsight.
+  const m = (await call(c, "odds_moves", { team: "Utah", week: 14 })).body;
+  assert.equal(m.inHindsight, undefined);
+  await c.close();
+});
+
 test("homer case: real chains both ways, common opponents, head to head", async () => {
   const c = await connect(["--no-espn"]);
   const h = (await call(c, "homer_case", { team: "Utah", opponent: "Georgia" })).body;

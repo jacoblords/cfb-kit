@@ -3,6 +3,29 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.8.0
+
+**Added**
+
+- `odds_moves` on a finished game says what it meant (`inHindsight`, most telling first): the real
+  AP/CFP move across it, title-game odds Title Paths recorded at the final (clinched, eliminated,
+  or a big swing), an upset, an unbeaten run kept or ended, and for an older game how the teams
+  have done since. Before the final it says nothing new.
+- Every game the Gameday Stakes tools return (`root_for`, `top_games`, `odds_moves`) carries
+  `away` and `home`: the team, its rank and its record. For a finished or past game those are the
+  rank it took into the game and the record the game left it with, from `data.json`'s weekly
+  poll `history`; for a game to come, today's. Without `history` the rank falls back to today's
+  and `inHindsight` leaves out poll moves.
+- The game model in `ui/README.md` asks the same of the sites: a past game's `rank` and `record`
+  are as of that game. Gameday Stakes does this now; Title Paths should follow.
+
+**Changed**
+
+- `engine/fanscore.js` is fan-guide's `score.js` at `915060d` (was `cd98b9a`), which brings
+  `hindsight`, `rankAt` and `recordAt`, and also `bowlRecords` (each conference's bowl record,
+  playoff games included), `postInFilter` (a filter for postseason games) and `SEMI_BOWLS` (which
+  semifinal bowl hosts each half of the bracket, by season).
+
 ## 0.7.0
 
 **Changed**
