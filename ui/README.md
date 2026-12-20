@@ -72,6 +72,13 @@ definitions, with every field, are the JSDoc typedefs at the top of `cfb-ui.js`.
 }
 ```
 
+**A finished or past game shows its teams as they were then:** `rank` is the rank the team
+carried into it (the last AP/CFP release before kickoff, the CFP's once there is one), and
+`record` the record the game left it with, that game included. A game still to come shows
+today's. Read weeks later, a card that shows a 2-9 team as "6-2" or a team as No. 3 that was
+unranked that day misstates the game. Gameday Stakes does this from 0.8.0 (`rankAt` and
+`recordAt` in `score.js`, copied here as `engine/fanscore.js`); Title Paths should follow.
+
 Game time is 15-minute quarters, and two minutes per overtime period after regulation, so the
 chart can place overtime: 1OT is 3600–3720, 2OT 3720–3840, and so on for as many as there were.
 Overtime has no clock, so each period's plays are spaced evenly across its two minutes in the

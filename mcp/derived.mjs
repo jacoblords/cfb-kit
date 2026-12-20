@@ -216,9 +216,19 @@ function status(g) {
   return null;
 }
 
+// A team as one game shows it. A finished or past game shows the rank the team carried into it
+// (the last AP/CFP release before kickoff, from data.json's history) and the record the game
+// left it with; a game still to come, today's. Records only for FBS teams that have played.
+function sideOut(I, id, g) {
+  const t = I.teams.get(id) || {}, rank = F.rankAt(I, id, g), r = F.recordAt(I, id, g);
+  const fbs = t.conf && I.data.confs && I.data.confs[t.conf];
+  return { team: abbr(I, id), ...(rank ? { rank } : {}), ...(fbs && r && r[0] + r[1] > 0 ? { record: `${r[0]}-${r[1]}` } : {}) };
+}
+
 function gameOut(I, g) {
   return {
     game: `${abbr(I, g.away)} at ${abbr(I, g.home)}`, id: g.id, kickoff: g.date,
+    away: sideOut(I, g.away, g), home: sideOut(I, g.home, g),
     ...(g.tv ? { tv: g.tv } : {}), ...(g.spread ? { line: g.spread } : {}),
     ...(status(g) ? { status: status(g) } : {}),
     ...(g.note ? { note: g.note } : {}),
@@ -291,6 +301,10 @@ export async function oddsMoves(args) {
       byeNow: pct(s.now.pBye),
     }));
   }
+  // A final says what it meant: real poll moves, the title odds Title Paths recorded, an upset,
+  // an unbeaten run kept or ended, and for an older game what the teams have done since.
+  const meant = F.hindsight(I, g);
+  if (meant.length) out.inHindsight = meant.map((h) => ({ kind: h.key, what: h.text }));
   if (nat && nat.reason) out.summary = nat.reason;
   if (nat) out.stars = nat.stars;
   return out;
