@@ -69,7 +69,10 @@ procedure. Every answer says whether its numbers are exact, simulated or estimat
   about 25 or fewer games are left. A what-if is recomputed here: exactly when it leaves 22 or
   fewer games (a second or two), otherwise by simulation.
 - **Root-for, odds moves, the playoff field:** Gameday Stakes' published data and its scoring
-  model. Rankings and playoff effects are estimates. The committee isn't modeled.
+  model. Rankings and playoff effects are estimates. The committee isn't modeled. A game's win
+  odds are ESPN's pregame odds; where ESPN hasn't posted any, they're Gameday Stakes' estimate of
+  what it would say (FPI, site, rest and travel, fitted to ESPN's 2026 predictions), marked
+  `oddsEstimated`.
 - **ESPN tools:** ESPN's public (undocumented) API, called from your machine only when you ask,
   cached for 30 seconds, at most four requests at a time. To turn them off, add `--no-espn`
   after `github:jacoblords/cfb-kit`, or set `CFB_KIT_NO_ESPN=1`.

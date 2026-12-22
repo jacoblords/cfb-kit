@@ -542,7 +542,7 @@
   }
 
   return {
-    version: "0.8.0",
+    version: "0.9.0",
     esc, safeUrl, safeSrc, winPct, clockAt, otPeriod, scoreAt,
     safeColor, colorDistance, luminance, teamColors, shownColor,
     BALL, logo, kickoff, when, teams, threadQuery, links,
