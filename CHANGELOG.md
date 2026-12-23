@@ -3,6 +3,25 @@
 Versions follow [semver](https://semver.org); while it's 0.x, a minor version may break the
 sites, and says how under **Breaking**. Tags (`v0.2.0`) are what the sites pin.
 
+## 0.9.0
+
+**Changed**
+
+- `engine/fanscore.js` is fan-guide's `score.js` at `8a3dc11` (was `915060d`). Where ESPN hasn't
+  posted a game's odds, `pHome` now uses a new exported `estimate(ix, g)` instead of a rough FPI
+  gap: both teams' FPI, the site, rest and travel, and a smaller FPI gap in the postseason, fitted
+  to ESPN's 2026 predictions. ESPN's own odds still win when present.
+- Travel needs `loc` (`[lat, lon]`) on teams, and on neutral-site games, in Gameday Stakes'
+  `data.json`; `fetch.py` writes it from the first site update after fan-guide#85. Without it,
+  travel is left out and the rest of the estimate stands.
+- `odds_moves` and `playoff_field` fell back to the raw `pHome` field, which is empty when ESPN
+  hasn't posted odds; they now use the estimate like the other tools.
+
+**Added**
+
+- Every `homeWinOdds` from `root_for`, `top_games`, `odds_moves` and `playoff_field` that is the
+  estimate rather than ESPN's comes with `oddsEstimated: true`, and the tool descriptions say so.
+
 ## 0.8.0
 
 **Added**

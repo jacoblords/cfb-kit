@@ -7,5 +7,5 @@ them here.
 |---|---|---|
 | `engine.js` | big12champs (Title Paths) `engine.js`: tiebreaker rules for five leagues, standings, simulation, paths | `15c485f` |
 | `exact.js` | big12champs `exact.js`: exact odds over every finish, proofs, guaranteed paths | `15c485f` |
-| `fanscore.js` | fan-guide (Gameday Stakes) `score.js`: root-for signals, stars, national stakes, the playoff field model | `915060d` |
-| `rivals.json` | fan-guide `rivals.json` | `915060d` |
+| `fanscore.js` | fan-guide (Gameday Stakes) `score.js`: root-for signals, stars, national stakes, the playoff field model | `8a3dc11` |
+| `rivals.json` | fan-guide `rivals.json` | `8a3dc11` |

@@ -27,6 +27,8 @@ const server = new McpServer(
   }
 );
 
+// homeWinOdds, wherever a Gameday Stakes tool gives it.
+const ODDS_NOTE = " A game's homeWinOdds are ESPN's where it has posted them; otherwise Gameday Stakes' estimate of what ESPN would say (FPI, site, rest, travel), marked oddsEstimated.";
 const team = z.string().describe('A team: name, school, mascot, abbreviation or ESPN id ("Utah", "Utes", "UTAH", "254")');
 const week = z.number().int().min(1).max(20).optional().describe("Season week; defaults to the current one");
 const resultList = z
@@ -51,13 +53,13 @@ tool("what_if", "Title-game odds for a whole league if certain results happen, b
 
 tool("tiebreak", "Final conference standings and the exact tiebreaker steps that decide the title game, assuming the given results and favorites winning every other remaining game. Shows each tie, the step that broke it, and the numbers behind it.", { league: leagueArg, team: team.optional().describe("Or a team, for its league"), results: resultList.optional() }, D.tiebreak);
 
-tool("root_for", "Who a fan of a team should root for in each game this week, how much it matters (0-5 stars), and why: conference race, rankings, résumé, conference reputation and rivals, each signal with its own reason. Includes the team's own game and a one-line headline.", { team, week, limit: z.number().int().min(1).max(60).optional() }, D.rootFor);
+tool("root_for", "Who a fan of a team should root for in each game this week, how much it matters (0-5 stars), and why: conference race, rankings, résumé, conference reputation and rivals, each signal with its own reason. Includes the team's own game and a one-line headline." + ODDS_NOTE, { team, week, limit: z.number().int().min(1).max(60).optional() }, D.rootFor);
 
-tool("odds_moves", "What one game does to everyone's odds: title-game odds either way (or before/after once final), the playoff lines it could push a ranked team across, and on title weekend each team's playoff odds either way. Once final, what it turned out to mean (inHindsight): real poll moves, title odds clinched or lost, upsets, unbeaten runs kept or ended, and for an older game how the teams have done since. Each team carries the rank it took into the game and the record the game left it with.", { game: z.string().optional().describe("ESPN game id"), team: team.optional().describe("Or a team, for its game that week"), week }, D.oddsMoves);
+tool("odds_moves", "What one game does to everyone's odds: title-game odds either way (or before/after once final), the playoff lines it could push a ranked team across, and on title weekend each team's playoff odds either way. Once final, what it turned out to mean (inHindsight): real poll moves, title odds clinched or lost, upsets, unbeaten runs kept or ended, and for an older game how the teams have done since. Each team carries the rank it took into the game and the record the game left it with." + ODDS_NOTE, { game: z.string().optional().describe("ESPN game id"), team: team.optional().describe("Or a team, for its game that week"), week }, D.oddsMoves);
 
-tool("playoff_field", "The projected 12-team playoff field on conference title weekend: the bracket if favorites win, the first four out, every team's odds of getting in and of a bye, and what each title game swings. With a team, its odds and who to root for.", { week, team: team.optional() }, D.playoffField);
+tool("playoff_field", "The projected 12-team playoff field on conference title weekend: the bracket if favorites win, the first four out, every team's odds of getting in and of a bye, and what each title game swings. With a team, its odds and who to root for." + ODDS_NOTE, { week, team: team.optional() }, D.playoffField);
 
-tool("top_games", "The week's games ranked by what they can change for the season (title races and playoff lines) times drama, for no team in particular. Filter by top25 or a conference.", { week, filter: z.string().optional().describe('"all", "top25" or a conference'), limit: z.number().int().min(1).max(100).optional() }, D.topGames);
+tool("top_games", "The week's games ranked by what they can change for the season (title races and playoff lines) times drama, for no team in particular. Filter by top25 or a conference." + ODDS_NOTE, { week, filter: z.string().optional().describe('"all", "top25" or a conference'), limit: z.number().int().min(1).max(100).optional() }, D.topGames);
 
 tool("team", "Who a team is: record, conference, ranking, FPI, Strength of Record, colors and logo, and a short description.", { team }, D.team);
 

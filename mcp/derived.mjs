@@ -235,6 +235,13 @@ function gameOut(I, g) {
   };
 }
 
+// The home team's odds to show: ESPN's where it has posted them, else Gameday Stakes' estimate of
+// what ESPN would say (FPI, site, rest and travel), marked so nobody takes it for ESPN's.
+function oddsOut(I, g, p) {
+  const q = p != null ? p : F.pHome(I, g);
+  return { homeWinOdds: pct(q), ...(g.pHome == null && g.state !== "in" && q != null ? { oddsEstimated: true } : {}) };
+}
+
 const weekOr = (I, w) => (w == null ? I.data.week : Number(w));
 
 export async function rootFor({ team, week, limit = 12 }) {
@@ -251,7 +258,7 @@ export async function rootFor({ team, week, limit = 12 }) {
     games: rows.filter((r) => r.mine || r.stars >= 1).slice(0, limit).map((r) => ({
       ...gameOut(I, r.game),
       ...(r.mine ? { yourGame: true } : { rootFor: r.pick ? abbr(I, r.pick) : null, stars: r.stars }),
-      homeWinOdds: pct(r.pNow != null ? r.pNow : r.p),
+      ...oddsOut(I, r.game, r.pNow != null ? r.pNow : r.p),
       reason: r.reason,
       ...(r.split ? { split: r.split } : {}),
       ...(r.result ? { wentYourWay: r.result === "won" } : {}),
@@ -290,7 +297,7 @@ export async function oddsMoves(args) {
     }
   }
   const nat = F.scoreNationalWeek(I, g.week).find((r) => r.game.id === g.id);
-  const out = { ...gameOut(I, g), homeWinOdds: pct(nat ? nat.pNow : g.pHome), titleRaces: title, basis: "Title-race odds are Title Paths' exact numbers; playoff numbers are estimates from the rankings model." };
+  const out = { ...gameOut(I, g), ...oddsOut(I, g, nat ? nat.pNow : null), titleRaces: title, basis: "Title-race odds are Title Paths' exact numbers; playoff numbers are estimates from the rankings model." };
   if (nat && nat.playoff && nat.playoff.lines) {
     out.playoffLines = nat.playoff.lines.map((l) => ({ team: abbr(I, l.team), rank: l.rank, line: `top ${l.line}`, rankIfWin: r1(l.win), rankIfLoss: r1(l.loss), chanceItCrosses: pct(l.cross) }));
   }
@@ -329,7 +336,7 @@ export async function playoffField({ week, team }) {
     titleGames: b.list.map((g) => {
       const sw = b.games[g.id];
       const moves = sw ? Object.keys(sw.ifHome).map((tid) => ({ team: abbr(I, tid), ifHome: sw.ifHome[tid].pIn, ifAway: sw.ifAway[tid].pIn })).filter((m) => Math.abs(m.ifHome - m.ifAway) >= 0.01) : [];
-      return { ...gameOut(I, g), homeWinOdds: pct(sw ? sw.p : g.pHome), playoffSwings: moves.map((m) => ({ team: m.team, [`if${abbr(I, g.home)}Wins`]: pct(m.ifHome), [`if${abbr(I, g.away)}Wins`]: pct(m.ifAway) })) };
+      return { ...gameOut(I, g), ...oddsOut(I, g, sw ? sw.p : null), playoffSwings: moves.map((m) => ({ team: m.team, [`if${abbr(I, g.home)}Wins`]: pct(m.ifHome), [`if${abbr(I, g.away)}Wins`]: pct(m.ifAway) })) };
     }),
     basis: "Every combination of the title games, weighted by their odds, with the rankings model moving winners and losers and noise for the committee: an estimate, not the committee.",
   };
@@ -354,7 +361,7 @@ export async function topGames({ week, filter, limit = 15 }) {
   const rows = F.scoreNationalWeek(I, wk).filter((r) => F.inFilter(I, r.game, f));
   return {
     week: wk,
-    games: rows.slice(0, limit).map((r) => ({ ...gameOut(I, r.game), stars: r.stars, homeWinOdds: pct(r.pNow != null ? r.pNow : r.p), ...(r.upset ? { upset: true } : {}), why: r.reason })),
+    games: rows.slice(0, limit).map((r) => ({ ...gameOut(I, r.game), stars: r.stars, ...oddsOut(I, r.game, r.pNow != null ? r.pNow : r.p), ...(r.upset ? { upset: true } : {}), why: r.reason })),
   };
 }
 

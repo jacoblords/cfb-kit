@@ -32,3 +32,29 @@ test("hindsight: nothing before the final", () => {
   const g = DATA.games.find((x) => !x.done && !x.canceled);
   assert.deepEqual(F.hindsight(I, g), []);
 });
+
+// ESPN hasn't posted odds for these two week 14-15 games, so pHome is the estimate. The fixture
+// carries loc ([lat, lon]) for just these four teams and the neutral game's site.
+const game = (D, gid) => D.games.find((x) => x.id === gid);
+const noLoc = (D) => ({ ...D, teams: D.teams.map(({ loc, ...t }) => t), games: D.games.map(({ loc, ...g }) => g) });
+
+test("estimate: pHome falls back to it when ESPN has no odds, and ESPN's own odds still win", () => {
+  const I = F.index(DATA);
+  const g = game(DATA, "401869546"); // Louisiana Tech at Georgia Southern
+  assert.equal(g.pHome, null);
+  assert.equal(F.pHome(I, g), F.estimate(I, g));
+  assert.equal(F.pHome(I, { ...g, pHome: 0.31 }), 0.31);
+});
+
+test("estimate: travel counts when teams have loc, and is left out without it", () => {
+  const g = game(DATA, "401869546"); // Ruston to Statesboro: the road team travels ~650 miles
+  const withLoc = F.estimate(F.index(DATA), g), without = F.estimate(F.index(noLoc(DATA)), game(noLoc(DATA), g.id));
+  assert.ok(withLoc > 0 && withLoc < 1 && without > 0 && without < 1);
+  assert.ok(withLoc > without, `travel should help the home team: ${withLoc} vs ${without}`);
+
+  // A neutral site: travel measured to the game's loc. West Point is nearer than Annapolis.
+  const n = game(DATA, "401862844"); // Navy vs Army
+  assert.ok(n.neutral && n.loc);
+  const nWith = F.estimate(F.index(DATA), n), nWithout = F.estimate(F.index(noLoc(DATA)), game(noLoc(DATA), n.id));
+  assert.ok(nWith > nWithout, `Army travels less: ${nWith} vs ${nWithout}`);
+});

@@ -95,6 +95,18 @@ test("odds moves: a final says what it meant, with each team's rank going in and
   await c.close();
 });
 
+test("odds: ESPN's where posted, else the estimate, marked oddsEstimated", async () => {
+  const c = await connect(["--no-espn"]);
+  const est = (await call(c, "odds_moves", { game: "401869546" })).body; // no ESPN odds yet
+  assert.equal(est.oddsEstimated, true);
+  assert.ok(est.homeWinOdds > 0 && est.homeWinOdds < 100);
+  const r = (await call(c, "root_for", { team: "utah", week: 13, limit: 5 })).body;
+  assert.ok(r.games.every((g) => g.homeWinOdds != null));
+  const espn = r.games.find((g) => !g.oddsEstimated);
+  assert.ok(espn, "games with ESPN's odds aren't marked");
+  await c.close();
+});
+
 test("homer case: real chains both ways, common opponents, head to head", async () => {
   const c = await connect(["--no-espn"]);
   const h = (await call(c, "homer_case", { team: "Utah", opponent: "Georgia" })).body;
